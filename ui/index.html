@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ML Download Organizer | Intelligent File Routing</title>
+  <meta name="description" content="Tired of manually saving files? ML Download Organizer uses neural sentence embeddings and FAISS to automatically route your downloads to the perfect folder.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;0,700;1,600&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Clean Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#hero" class="nav-brand" id="nav-brand">
+        <div class="brand-logo-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            <polyline points="12 11 12 17 15 14"></polyline>
+            <line x1="9" y1="14" x2="15" y2="14"></line>
+          </svg>
+        </div>
+        <div class="brand-name">
+          <span class="brand-main">ML Download Organizer</span>
+        </div>
+      </a>
+
+      <nav class="nav-links">
+        <a href="#why-this" class="nav-link" id="link-why">Why It Works</a>
+        <a href="#simulator" class="nav-link" id="link-simulator">Interactive Demo</a>
+        <a href="#guide" class="nav-link" id="link-guide">How to Use</a>
+        <a href="#config-builder" class="nav-link" id="link-config">Configuration</a>
+        <a href="#architecture" class="nav-link" id="link-arch">Architecture</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="dashboard.html" class="btn btn-primary btn-sm" id="btn-nav-dash">Open Dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section (Khan Academy Two-Column with Polygon Cutout & Oil Pastel Doodles) -->
+  <section class="hero-section" id="hero">
+    <div class="hero-container">
+      <!-- Left Column: Big Editorial Serif Headline & Story -->
+      <div class="hero-left">
+        <div class="hero-badge">
+          <span class="badge-dot"></span>
+          <span>Semantic AI File Sorter &bull; 100% Local CPU</span>
+        </div>
+
+        <h1 class="hero-title" id="hero-main-title">
+          Tired of manually
+          <span class="squiggly-wrap">
+            <span class="highlight-text">saving &amp; organizing</span>
+            <!-- Hand-drawn Oil Pastel Squiggly Highlight -->
+            <svg class="squiggly-svg yellow-pastel" viewBox="0 0 340 22" fill="none" preserveAspectRatio="none">
+              <path d="M 4 14 Q 28 4, 52 14 T 100 14 T 148 14 T 196 14 T 244 14 T 292 14 T 336 12" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          files?
+        </h1>
+
+        <p class="hero-subtitle" id="hero-description">
+          Stop interrupting your study and work sessions to drag and drop files. Our intelligent background daemon silently reads downloaded documents and auto-routes them into the right folder in milliseconds.
+        </p>
+
+        <!-- Khan Academy Style Polygon Portrait with Authentic Pastel Doodles -->
+        <div class="hero-illustration-wrapper">
+          <!-- Hand-drawn Yellow Starburst Doodle (Left) -->
+          <svg class="doodle doodle-star" viewBox="0 0 80 80" fill="none">
+            <path d="M40 8 C41 22, 39 52, 40 72" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M8 40 C22 42, 54 38, 72 40" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M16 16 C28 28, 52 52, 64 64" stroke="#f59e0b" stroke-width="4.2" stroke-linecap="round"/>
+            <path d="M64 16 C52 28, 28 52, 16 64" stroke="#f59e0b" stroke-width="4.2" stroke-linecap="round"/>
+          </svg>
+
+          <!-- Hand-drawn Orange Diamond Doodle (Top Right) -->
+          <svg class="doodle doodle-diamond" viewBox="0 0 60 60" fill="none">
+            <path d="M30 6 C40 15, 48 24, 54 30 C 46 38, 38 46, 30 54 C 22 46, 14 38, 6 30 C 14 24, 22 15, 30 6 Z" stroke="#ea580c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+
+          <!-- Hand-drawn Green Cursive Spiral Coils Doodle (Bottom Right) -->
+          <svg class="doodle doodle-coils" viewBox="0 0 170 75" fill="none">
+            <!-- Continuous looped cursive spiral identical to Khan Academy doodle -->
+            <path d="M 12 55 C 24 60, 36 10, 24 8 C 12 6, 8 50, 42 54 C 54 58, 68 10, 56 8 C 44 6, 40 50, 74 54 C 86 58, 100 10, 88 8 C 76 6, 72 50, 106 54 C 118 58, 132 10, 120 8 C 108 6, 104 50, 138 54 C 150 58, 164 24, 158 12" stroke="#16a34a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+
+          <!-- Hand-Drawn Oil Pastel Privacy Canvas (Zero API calls, 100% Local) -->
+          <div class="pastel-privacy-canvas" id="pastel-privacy-badge">
+            <!-- Hand-drawn oil pastel lock icon -->
+            <svg class="privacy-lock-svg" viewBox="0 0 44 44" fill="none">
+              <path d="M 14 18 V 12 C 14 7.5, 30 7.5, 30 12 V 18" stroke="#16a34a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="8" y="18" width="28" height="21" rx="5" stroke="#16a34a" stroke-width="4.2" fill="#f0fdf4" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="22" cy="26" r="2.2" fill="#16a34a" />
+              <path d="M 22 28.5 V 33" stroke="#16a34a" stroke-width="3" stroke-linecap="round" />
+            </svg>
+
+            <!-- Title with oil pastel squiggle underline -->
+            <div class="pastel-writing-header">
+              Privacy is taken care of
+              <svg class="squiggly-svg yellow-pastel privacy-squiggly" viewBox="0 0 240 18" fill="none" preserveAspectRatio="none">
+                <path d="M 4 12 Q 22 4, 42 12 T 82 12 T 122 12 T 162 12 T 202 12 T 236 10" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+
+            <!-- Body lines with pastel loops and badge -->
+            <div class="pastel-writing-body">
+              <div class="pastel-line-locally">
+                Everything runs <span class="pastel-circled-text">
+                  locally
+                  <svg class="pastel-circle-doodle" viewBox="0 0 110 40" fill="none">
+                    <path d="M 8 20 C 6 8, 96 4, 102 18 C 106 32, 14 36, 6 22" stroke="#ea580c" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </div>
+              <div class="pastel-tag-no-api">
+                <svg class="doodle-check" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M 4 13 L 9 18 L 20 6" stroke="#f43f5e" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span>No API calls &bull; 100% Private</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-cta-group">
+          <a href="#simulator" class="btn btn-primary btn-lg" id="btn-hero-sim">
+            <span>Test Interactive Simulator</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </a>
+          <a href="#guide" class="btn btn-secondary btn-lg" id="btn-hero-guide">
+            <span>Read Operator Guide</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right Column: Clean Selection Cards (Khan Academy Pattern) -->
+      <div class="hero-right">
+        <div class="action-card-panel">
+          <div class="panel-header-with-doodle">
+            <h2 class="panel-heading">What are you organizing today?</h2>
+            <!-- Mini coral sparkle doodle -->
+            <svg class="doodle-sparkle" viewBox="0 0 32 32" fill="none">
+              <path d="M16 2 L16 30 M2 16 L30 16" stroke="#f43f5e" stroke-width="3.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="panel-subheading">Choose your workflow to see how the model adapts:</p>
+
+          <div class="workflow-cards">
+            <!-- Card 1 -->
+            <a href="#simulator" class="workflow-card" onclick="loadSimulatorPreset(0)">
+              <div class="workflow-info">
+                <div class="workflow-title">Student &amp; Academic</div>
+                <div class="workflow-desc">Auto-route GATE question papers, syllabus PDFs &amp; lecture slides</div>
+              </div>
+              <div class="workflow-arrow">&gt;</div>
+            </a>
+
+            <!-- Card 2 -->
+            <a href="#simulator" class="workflow-card" onclick="loadSimulatorPreset(1)">
+              <div class="workflow-info">
+                <div class="workflow-title">AI &amp; Machine Learning</div>
+                <div class="workflow-desc">Sort arXiv research papers, datasets &amp; model weights into projects</div>
+              </div>
+              <div class="workflow-arrow">&gt;</div>
+            </a>
+
+            <!-- Card 3 -->
+            <a href="#simulator" class="workflow-card" onclick="loadSimulatorPreset(3)">
+              <div class="workflow-info">
+                <div class="workflow-title">Personal &amp; Finance</div>
+                <div class="workflow-desc">File monthly bank statements, receipts, and invoices securely</div>
+              </div>
+              <div class="workflow-arrow">&gt;</div>
+            </a>
+          </div>
+
+          <div class="panel-footer-note">
+            Ready to run on your PC? Run <code>python app/run.py</code> in terminal.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem vs Solution Section -->
+  <section class="section bg-light" id="why-this">
+    <div class="section-container">
+      <div class="section-header text-center">
+        <span class="section-kicker">Why It Matters</span>
+        <h2 class="section-title">
+          The Problem With Traditional Downloads vs.
+          <span class="squiggly-wrap">
+            <span class="highlight-text">Our AI Solution</span>
+            <svg class="squiggly-svg green-pastel" viewBox="0 0 250 20" fill="none" preserveAspectRatio="none">
+              <path d="M 3 13 Q 22 3, 42 13 T 82 13 T 122 13 T 162 13 T 202 13 T 246 11" stroke="#10b981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </h2>
+        <p class="section-desc">Manual file management wastes hours every week. Here is how semantic neural sorting solves it forever.</p>
+      </div>
+
+      <div class="comparison-grid">
+        <!-- The Problem -->
+        <div class="card comparison-card problem-card">
+          <div class="card-pill pill-red">The Manual Chaos</div>
+          <h3 class="card-headline">Manual Saving &amp; Renaming</h3>
+          <ul class="checklist problem-checklist">
+            <li>
+              <span class="check-icon red">&times;</span>
+              <div><strong>Digital Graveyard:</strong> Hundreds of files named <code>notes(1).pdf</code> or <code>document.csv</code> pile up in Downloads.</div>
+            </li>
+            <li>
+              <span class="check-icon red">&times;</span>
+              <div><strong>Constant Interruption:</strong> Having to click "Save As...", click through 5 folder levels, or forget where you saved it.</div>
+            </li>
+            <li>
+              <span class="check-icon red">&times;</span>
+              <div><strong>Dumb Rule Sorters Fail:</strong> Simple file-extension sorters dump every single PDF into one folder, mixing receipts with research papers.</div>
+            </li>
+            <li>
+              <span class="check-icon red">&times;</span>
+              <div><strong>Lost Work:</strong> Accidental overwrites or duplicates cluttering your disk space.</div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- The Solution -->
+        <div class="card comparison-card solution-card">
+          <div class="card-pill pill-green">The Neural Solution</div>
+          <h3 class="card-headline">ML Download Organizer</h3>
+          <ul class="checklist solution-checklist">
+            <li>
+              <span class="check-icon green">&check;</span>
+              <div><strong>Deep Semantic Reading:</strong> Inspects filename and extracts first 1,500 characters of text from PDFs, CSVs, and documents.</div>
+            </li>
+            <li>
+              <span class="check-icon green">&check;</span>
+              <div><strong>Hierarchical Tree Search:</strong> Uses FAISS vector embeddings to walk your folder hierarchy and pick the deepest accurate subfolder.</div>
+            </li>
+            <li>
+              <span class="check-icon green">&check;</span>
+              <div><strong>Guaranteed Safety:</strong> Minimum confidence check (0.50), timestamped collision avoidance, and 1-click instant undo.</div>
+            </li>
+            <li>
+              <span class="check-icon green">&check;</span>
+              <div><strong>Model Learns From You:</strong> Use <code>python app/mover.py correct &lt;id&gt; &lt;folder&gt;</code> to retrain folder centroids in 1 second.</div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Routing Simulator Section -->
+  <section class="section" id="simulator">
+    <div class="section-container">
+      <div class="section-header text-center">
+        <span class="section-kicker">Interactive Playground</span>
+        <h2 class="section-title">
+          See How It
+          <span class="squiggly-wrap">
+            <span class="highlight-text">Routes a Downloaded File</span>
+            <svg class="squiggly-svg coral-pastel" viewBox="0 0 340 20" fill="none" preserveAspectRatio="none">
+              <path d="M 4 13 Q 26 3, 50 13 T 96 13 T 142 13 T 188 13 T 234 13 T 280 13 T 336 11" stroke="#f43f5e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </h2>
+        <p class="section-desc">Select a sample file below or enter custom text to test the neural classification pipeline in real-time.</p>
+      </div>
+
+      <div class="card simulator-card">
+        <div class="simulator-presets-bar">
+          <span class="presets-label">Select Sample:</span>
+          <div class="preset-buttons" id="preset-buttons">
+            <button class="preset-btn active" onclick="loadSimulatorPreset(0)" id="preset-0">GATE FLAT Exam</button>
+            <button class="preset-btn" onclick="loadSimulatorPreset(1)" id="preset-1">Transformer Paper</button>
+            <button class="preset-btn" onclick="loadSimulatorPreset(2)" id="preset-2">Machine Learning Notes</button>
+            <button class="preset-btn" onclick="loadSimulatorPreset(3)" id="preset-3">Bank Statement</button>
+            <button class="preset-btn" onclick="loadSimulatorPreset(4)" id="preset-4">Custom File</button>
+          </div>
+        </div>
+
+        <div class="simulator-columns">
+          <!-- Left: Input Controls -->
+          <div class="sim-left-col">
+            <div class="form-field">
+              <label class="field-label" for="sim-filename">Incoming File Name</label>
+              <input type="text" id="sim-filename" class="text-input" value="GATE_2024_FLAT_pyqs_solved.pdf">
+              <span class="field-help">Recognizes acronyms like <code>flat</code> &rarr; automata theory, <code>pyq</code> &rarr; previous year questions</span>
+            </div>
+
+            <div class="form-field">
+              <label class="field-label" for="sim-content">Extracted First Page Text (from PDF)</label>
+              <textarea id="sim-content" class="text-input textarea-input" rows="4">GATE 2024 Computer Science and Information Technology. Formal Languages and Automata Theory previous year question paper solutions. Deterministic finite automata state minimization, regular expressions, context free grammars pumping lemma.</textarea>
+            </div>
+
+            <div class="sim-sliders">
+              <div class="slider-box">
+                <div class="slider-header">
+                  <span>Confidence Threshold</span>
+                  <strong id="val-sim-threshold">0.50</strong>
+                </div>
+                <input type="range" id="sim-threshold" min="0.30" max="0.85" step="0.05" value="0.50" oninput="updateSimSlider('threshold', this.value)">
+              </div>
+              <div class="slider-box">
+                <div class="slider-header">
+                  <span>Filename Weight</span>
+                  <strong id="val-sim-weight">0.70</strong>
+                </div>
+                <input type="range" id="sim-weight" min="0.10" max="0.90" step="0.05" value="0.70" oninput="updateSimSlider('weight', this.value)">
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="btn-run-simulation" onclick="runSimulation()">
+              Run Neural Routing Pipeline &rarr;
+            </button>
+          </div>
+
+          <!-- Right: Visual Pipeline Execution -->
+          <div class="sim-right-col">
+            <div class="pipeline-card">
+              <div class="pipeline-header">Pipeline Execution</div>
+              <div class="pipeline-steps">
+                <div class="pipe-step done" id="pipe-step-1">
+                  <div class="pipe-number">1</div>
+                  <div class="pipe-body">
+                    <div class="pipe-name">File Completion Verification</div>
+                    <div class="pipe-desc" id="pipe-step-1-detail">Temp file (.crdownload) finished &bull; File size stable</div>
+                  </div>
+                </div>
+
+                <div class="pipe-step done" id="pipe-step-2">
+                  <div class="pipe-number">2</div>
+                  <div class="pipe-body">
+                    <div class="pipe-name">Alias &amp; Text Normalization</div>
+                    <div class="pipe-desc" id="pipe-step-2-detail">Expanded acronyms into descriptive semantic search tokens</div>
+                  </div>
+                </div>
+
+                <div class="pipe-step done" id="pipe-step-3">
+                  <div class="pipe-number">3</div>
+                  <div class="pipe-body">
+                    <div class="pipe-name">Vector Embedding &amp; FAISS Search</div>
+                    <div class="pipe-desc" id="pipe-step-3-detail">all-MiniLM-L6-v2 vector matched against folder centroids</div>
+                  </div>
+                </div>
+
+                <div class="pipe-step done" id="pipe-step-4">
+                  <div class="pipe-number">4</div>
+                  <div class="pipe-body">
+                    <div class="pipe-name">Destination Routing Decision</div>
+                    <div class="pipe-desc" id="pipe-step-4-detail">Atomic move verified &bull; SQLite action recorded</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Result Box -->
+              <div class="sim-result-box" id="sim-result-card">
+                <div class="result-top-line">
+                  <span class="result-status-tag" id="sim-result-status">MOVED TO DESTINATION</span>
+                  <span class="result-confidence" id="sim-result-score">Confidence: 0.948</span>
+                </div>
+                <div class="result-destination-label">Target Folder Path:</div>
+                <div class="result-path-text" id="sim-dest-path">A:/GATE27/FLAT/PYQs/GATE_2024_FLAT_pyqs_solved.pdf</div>
+                <div class="result-actions">
+                  <button class="btn btn-sm btn-outline-danger" id="btn-sim-undo" onclick="undoSimulatedMove()">Undo Move</button>
+                  <button class="btn btn-sm btn-secondary" id="btn-sim-correct" onclick="promptSimCorrect()">Teach Different Folder</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step-by-Step Operator Guide -->
+  <section class="section bg-light" id="guide">
+    <div class="section-container">
+      <div class="section-header text-center">
+        <span class="section-kicker">Operator Guide</span>
+        <h2 class="section-title">
+          How to Use the Program in
+          <span class="squiggly-wrap">
+            <span class="highlight-text">3 Easy Steps</span>
+            <svg class="squiggly-svg yellow-pastel" viewBox="0 0 170 20" fill="none" preserveAspectRatio="none">
+              <path d="M 3 13 Q 20 3, 38 13 T 74 13 T 110 13 T 146 13 T 166 11" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </h2>
+        <p class="section-desc">Follow these clear instructions to set up, run, and master the organizer on your machine.</p>
+      </div>
+
+      <div class="guide-box card">
+        <!-- Step Navigation Tabs -->
+        <div class="guide-tabs" id="guide-tabs">
+          <button class="guide-tab active" onclick="switchGuideTab('tab-install', this)" id="tab-btn-install">
+            <span class="step-num">Step 1</span> Install Requirements
+          </button>
+          <button class="guide-tab" onclick="switchGuideTab('tab-config', this)" id="tab-btn-config">
+            <span class="step-num">Step 2</span> Configure Folders
+          </button>
+          <button class="guide-tab" onclick="switchGuideTab('tab-index', this)" id="tab-btn-index">
+            <span class="step-num">Step 3</span> Build Index
+          </button>
+          <button class="guide-tab" onclick="switchGuideTab('tab-run', this)" id="tab-btn-run">
+            <span class="step-num">Step 4</span> Run Daemon
+          </button>
+          <button class="guide-tab" onclick="switchGuideTab('tab-cli', this)" id="tab-btn-cli">
+            <span class="step-num">Step 5</span> Undo &amp; Teach
+          </button>
+        </div>
+
+        <!-- Tab 1 -->
+        <div class="tab-pane active" id="tab-install">
+          <div class="guide-content-grid">
+            <div class="guide-instructions">
+              <h3 class="guide-step-title">1. Install Dependencies in Your Virtual Environment</h3>
+              <p>The program runs completely locally on CPU using <code>sentence-transformers</code> (using lightweight <code>all-MiniLM-L6-v2</code>), <code>faiss-cpu</code> for blazing fast similarity search, <code>watchdog</code> for download folder monitoring, and <code>pypdf</code> for document text extraction.</p>
+              <div class="guide-tip-card">
+                <strong>No Cloud APIs:</strong> Everything runs 100% offline on your computer. No API keys, no subscription, zero data leaves your PC.
+              </div>
+            </div>
+            <div class="guide-terminal">
+              <div class="term-header">
+                <span>PowerShell</span>
+                <button class="term-copy" onclick="copySnippet('python -m venv venv\n.\\venv\\Scripts\\activate\npip install -r requirements.txt', this)">Copy</button>
+              </div>
+              <pre><code># 1. Activate your virtual environment
+python -m venv venv
+.\venv\Scripts\activate
+
+# 2. Install dependencies
+pip install -r requirements.txt</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2 -->
+        <div class="tab-pane" id="tab-config">
+          <div class="guide-content-grid">
+            <div class="guide-instructions">
+              <h3 class="guide-step-title">2. Set Your Target Folders in <code>config.json</code></h3>
+              <p>Open <code>config.json</code> in the project root to define your paths:</p>
+              <ul class="guide-bullets">
+                <li><strong><code>downloads_dir</code></strong>: The folder your browser saves downloads to (e.g. <code>A:/GATE27</code> or <code>C:/Users/ezioh/Downloads</code>).</li>
+                <li><strong><code>roots</code></strong>: The root folders you want the AI to organize into (e.g. <code>A:/GATE27</code>, <code>~/Documents</code>, <code>A:/ML Projects</code>).</li>
+                <li><strong><code>confidence_threshold</code></strong>: Minimum similarity score required to move a file (default <code>0.50</code>). Files with low confidence remain safely in Downloads.</li>
+                <li><strong><code>aliases</code></strong>: Acronym dictionary to enrich searches (e.g. <code>flat</code> &rarr; <code>automata theory</code>).</li>
+              </ul>
+            </div>
+            <div class="guide-terminal">
+              <div class="term-header">
+                <span>config.json</span>
+                <button class="term-copy" onclick="copySnippet(document.getElementById('config-sample-json').innerText, this)">Copy</button>
+              </div>
+              <pre><code id="config-sample-json">{
+  "roots": [
+    "A:/GATE27",
+    "~/Documents",
+    "A:/ML Projects"
+  ],
+  "downloads_dir": "A:/GATE27",
+  "confidence_threshold": 0.50,
+  "filename_weight": 0.70,
+  "aliases": {
+    "flat": "formal languages and automata theory",
+    "pyq": "previous year question paper exam",
+    "ml": "machine learning"
+  },
+  "dry_run": false,
+  "notifications": true
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3 -->
+        <div class="tab-pane" id="tab-index">
+          <div class="guide-content-grid">
+            <div class="guide-instructions">
+              <h3 class="guide-step-title">3. Scan &amp; Build the Initial Vector Index</h3>
+              <p>Run the indexer once to scan your configured <code>roots</code>. It computes centroid vector embeddings for each folder by examining its name, hierarchy, and sample contents.</p>
+              <p>The vector index is saved to <code>data/index.faiss</code> and automatically refreshes every 24 hours.</p>
+            </div>
+            <div class="guide-terminal">
+              <div class="term-header">
+                <span>Build Index</span>
+                <button class="term-copy" onclick="copySnippet('python app/indexer.py', this)">Copy</button>
+              </div>
+              <pre><code># Run indexer command
+python app/indexer.py
+
+# Expected Output:
+# scanning roots: ['A:/GATE27', 'A:/ML Projects']...
+# indexed 142 folders in 3.8s
+# saved FAISS index to data/index.faiss</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4 -->
+        <div class="tab-pane" id="tab-run">
+          <div class="guide-content-grid">
+            <div class="guide-instructions">
+              <h3 class="guide-step-title">4. Start the Background Watcher Daemon</h3>
+              <p>Launch the organizer. The daemon silently monitors your downloads folder. When a download completes (browser removes <code>.crdownload</code> or <code>.part</code> temporary locks), it routes the file and sends a desktop notification.</p>
+              <p>You can run it in a visible terminal or completely headless in the background via <code>pythonw</code>.</p>
+            </div>
+            <div class="guide-terminal">
+              <div class="term-header">
+                <span>Start Daemon</span>
+                <button class="term-copy" onclick="copySnippet('python app/run.py', this)">Copy</button>
+              </div>
+              <pre><code># Run in foreground (prints live logs):
+python app/run.py
+
+# Or run headless in background (silent):
+pythonw app/run.py
+
+# Live Log Output:
+# watching A:/GATE27 (Ctrl+C to stop)
+# [2026-10-20 11:30:15] FLAT_Exam_2024.pdf -> A:/GATE27/FLAT/PYQs (score 0.94)</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5 -->
+        <div class="tab-pane" id="tab-cli">
+          <div class="guide-content-grid">
+            <div class="guide-instructions">
+              <h3 class="guide-step-title">5. CLI Commands: Undo Mistakes &amp; Teach the Model</h3>
+              <p>Every single automated action is logged into a local SQLite database at <code>data/organizer.db</code>. If a file was moved to the wrong folder, you can rollback immediately or teach the AI the right place:</p>
+              <ul class="guide-bullets">
+                <li><strong><code>python app/mover.py undo</code></strong>: Instantly restores the last moved file back to your Downloads folder.</li>
+                <li><strong><code>python app/mover.py list</code></strong>: Shows recent actions with IDs and confidence scores.</li>
+                <li><strong><code>python app/mover.py correct &lt;id&gt; &lt;folder&gt;</code></strong>: Moves the file and updates the neural centroid vector so it never makes that mistake again.</li>
+              </ul>
+            </div>
+            <div class="guide-terminal">
+              <div class="term-header">
+                <span>Undo &amp; Corrections</span>
+                <button class="term-copy" onclick="copySnippet('python app/mover.py undo\npython app/mover.py list\npython app/mover.py correct 142 \"A:/GATE27/FLAT/PYQs\"', this)">Copy</button>
+              </div>
+              <pre><code># Undo the last action
+python app/mover.py undo
+# -> restored 'FLAT_Exam_2024.pdf' back to downloads
+
+# View last 10 actions
+python app/mover.py list
+
+# Correct a move and teach the model:
+python app/mover.py correct 142 "A:/GATE27/FLAT/PYQs"
+# -> moved file and updated centroid weights</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Visual Config Builder -->
+  <section class="section" id="config-builder">
+    <div class="section-container">
+      <div class="section-header text-center">
+        <span class="section-kicker">Interactive Setup</span>
+        <h2 class="section-title">Visual <code>config.json</code> Builder</h2>
+        <p class="section-desc">Adjust your preferences below and copy the generated configuration into your project.</p>
+      </div>
+
+      <div class="card config-builder-card">
+        <div class="config-inputs">
+          <div class="form-field">
+            <label class="field-label" for="cfg-downloads">Downloads Directory to Watch</label>
+            <input type="text" id="cfg-downloads" class="text-input" value="A:/GATE27" oninput="generateConfigJson()">
+          </div>
+
+          <div class="form-field">
+            <label class="field-label" for="cfg-roots">Destination Root Folders (one per line)</label>
+            <textarea id="cfg-roots" class="text-input textarea-input" rows="3" oninput="generateConfigJson()">A:/GATE27
+~/Documents
+A:/ML Projects</textarea>
+          </div>
+
+          <div class="config-sliders-row">
+            <div class="slider-box">
+              <div class="slider-header">
+                <span>Confidence Threshold</span>
+                <strong id="cfg-threshold-val">0.50</strong>
+              </div>
+              <input type="range" id="cfg-threshold" min="0.30" max="0.80" step="0.05" value="0.50" oninput="updateConfigSlider('threshold', this.value)">
+            </div>
+            <div class="slider-box">
+              <div class="slider-header">
+                <span>Filename Weight</span>
+                <strong id="cfg-weight-val">0.70</strong>
+              </div>
+              <input type="range" id="cfg-weight" min="0.10" max="0.90" step="0.05" value="0.70" oninput="updateConfigSlider('weight', this.value)">
+            </div>
+          </div>
+
+          <div class="checkbox-group">
+            <label class="clean-checkbox">
+              <input type="checkbox" id="cfg-notifications" checked onchange="generateConfigJson()">
+              <span>Enable Windows Desktop Toast Notifications</span>
+            </label>
+            <label class="clean-checkbox">
+              <input type="checkbox" id="cfg-dryrun" onchange="generateConfigJson()">
+              <span>Dry Run Mode (Log actions without actually moving files)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="config-output">
+          <div class="term-header">
+            <span>Generated config.json</span>
+            <button class="term-copy" id="btn-copy-config" onclick="copySnippet(document.getElementById('generated-json').innerText, this)">Copy JSON</button>
+          </div>
+          <pre><code id="generated-json">{ ... }</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture Flow -->
+  <section class="section bg-light" id="architecture">
+    <div class="section-container">
+      <div class="section-header text-center">
+        <span class="section-kicker">How It Works</span>
+        <h2 class="section-title">The Neural Decision Pipeline</h2>
+        <p class="section-desc">Designed for CPU speed, non-destructive safety, and high accuracy.</p>
+      </div>
+
+      <div class="arch-cards-row">
+        <div class="arch-card">
+          <div class="arch-step-badge">1</div>
+          <div class="arch-icon">👀</div>
+          <h4 class="arch-card-title">Watchdog Sensor</h4>
+          <p class="arch-card-desc">Monitors file system events and waits until browser temporary download locks vanish.</p>
+        </div>
+
+        <div class="arch-card">
+          <div class="arch-step-badge">2</div>
+          <div class="arch-icon">📖</div>
+          <h4 class="arch-card-title">Text Extraction</h4>
+          <p class="arch-card-desc">Cleans duplicate tokens, expands acronyms, and reads the first 1,500 chars from PDFs.</p>
+        </div>
+
+        <div class="arch-card">
+          <div class="arch-step-badge">3</div>
+          <div class="arch-icon">🧠</div>
+          <h4 class="arch-card-title">FAISS Search</h4>
+          <p class="arch-card-desc">Computes 384-d semantic embedding and walks directory centroids with descend margin checks.</p>
+        </div>
+
+        <div class="arch-card">
+          <div class="arch-step-badge">4</div>
+          <div class="arch-icon">⚡</div>
+          <h4 class="arch-card-title">Safe Mover</h4>
+          <p class="arch-card-desc">Collision-free atomic renaming, SQLite history logging, and instant notification actions.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Clean Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <span class="footer-title">ML Download Organizer</span>
+          <p class="footer-tagline">Stop manually sorting files. Built for local, private file intelligence.</p>
+        </div>
+        <div class="footer-nav">
+          <a href="#hero">Home</a>
+          <a href="#simulator">Simulator</a>
+          <a href="#guide">Guide</a>
+          <a href="#config-builder">Configuration</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>Runs locally on your computer &bull; Zero telemetry &bull; Python &bull; FAISS &bull; Sentence-Transformers</span>
+        <span>Run with <code>python app/run.py</code></span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Clean Toast Alerts -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

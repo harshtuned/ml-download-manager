@@ -100,24 +100,28 @@ def notify(result):
 
     if status == "moved":
         show(f"Moved {name}", f"→ {_name(folder)}", folder,
-             actions=[("Undo", link("undo", rid)), ("Wrong folder", link("correct", rid))],
-             launch=link("open", rid))
+             actions=[("Open folder", link("open_folder", rid)), ("Open", link("open", rid)),
+                      ("Undo", link("undo", rid)), ("Wrong folder", link("correct", rid))],
+             launch=link("open_folder", rid))
     elif status in ("skipped_low_confidence", "dry_run"):
         title = (f"Dry run: would move {name}" if status == "dry_run"
                  else f"Not sure where {name} goes")
-        actions = [("Choose folder", link("correct", rid))]
+        actions = [("Open folder", link("open_folder", rid)), ("Open", link("open", rid)),
+                   ("Choose folder", link("correct", rid))]
         if folder:
-            actions.insert(0, ("Move to guess", link("accept", rid)))
-        show(title, f"Best guess: {_name(folder) or 'none'}", folder, actions=actions)
+            actions.insert(2, ("Move to guess", link("accept", rid)))
+        show(title, f"Best guess: {_name(folder) or 'none'}", folder, actions=actions, launch=link("open_folder", rid))
     elif status == "corrected":
         show(f"Moved {name}", f"→ {_name(folder)}  (learned for next time)", folder,
-             actions=[("Undo", link("undo", rid))], launch=link("open", rid))
+             actions=[("Open folder", link("open_folder", rid)), ("Open", link("open", rid)),
+                      ("Undo", link("undo", rid))], launch=link("open_folder", rid))
     elif status == "undone":
         restored = result.get("restored_to")
-        show(f"Restored {name}", "Back in Downloads", str(Path(restored).parent) if restored else "")
+        show(f"Restored {name}", "Back in Downloads", str(Path(restored).parent) if restored else "",
+             actions=[("Open folder", link("open_folder", rid))], launch=link("open_folder", rid))
     elif status == "error_missing_folder":
         show(f"Couldn't move {name}", "That folder no longer exists:", folder,
-             actions=[("Choose folder", link("correct", rid))])
+             actions=[("Open folder", link("open_folder", rid)), ("Choose folder", link("correct", rid))])
     elif status in ("error", "undo_failed_missing"):
         show(f"Couldn't move {name}" if name else APP_NAME,
              result.get("error") or "The file is no longer where it was moved to.")

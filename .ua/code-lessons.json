@@ -1,0 +1,1619 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-23T14:35:51.491Z",
+  "files": {
+    "README.md": {
+      "overview": "The README is the project's front door. It describes the ML Download Organizer as a local background daemon that embeds each new download with all-MiniLM-L6-v2 and routes it to the most similar folder through a FAISS index. It walks through the five-stage pipeline the tour follows, reports benchmark latencies, and lists the quickstart and CLI commands that map directly onto run.py, indexer.py and mover.py.",
+      "sections": [
+        {
+          "title": "Pitch and architecture diagram",
+          "lineRange": [
+            1,
+            55
+          ],
+          "explanation": "The opening pitch is followed by a Mermaid flowchart with five subgraphs: ingestion, semantic extraction, FAISS search with hierarchy descent, safe execution, and feedback. Each subgraph corresponds to a module you meet later in the tour: watcher.py, router.py's extraction and query building, router.py's search, mover.py with the SQLite log, and the notifier and dashboard active-learning loop. The arrow from the 'Active Learning Centroid Update' node back into the centroid index shows that the index is not static: corrections and root-folder changes nudge it over time.",
+          "tourOrder": 1
+        },
+        {
+          "title": "Performance benchmarks",
+          "lineRange": [
+            57,
+            76
+          ],
+          "explanation": "This table reports latencies measured against 647 indexed directories: about 75 ms end to end on average, with embedding and FAISS search making up most of it. These figures come from scripts/benchmark_routing.py, and the README points you there to reproduce them. Treat them as numbers from the author's machine and folder tree. They show the overall scale of the costs but say nothing about other hardware.",
+          "tourOrder": 1
+        },
+        {
+          "title": "Dashboard overview",
+          "lineRange": [
+            78,
+            93
+          ],
+          "explanation": "Describes the local web dashboard started by launch_ui.py: an activity feed, undo and correct actions, a review queue for low-confidence files, and live configuration. The live-configuration claim is backed by config.py's reload_if_changed(), which lets the daemon pick up edits the dashboard writes to config.json without a restart."
+        },
+        {
+          "title": "Quickstart steps",
+          "lineRange": [
+            95,
+            133
+          ],
+          "explanation": "The four setup steps are: create a venv and install requirements, copy config.example.json to config.json, build the index with `python app/indexer.py`, then run `python app/run.py`. The note that the template ships with `\"dry_run\": true` matters, because nothing is moved until you turn that off. The `pythonw` variant runs the daemon without a console, which is why run.py redirects output to a log file when stdout is None.",
+          "tourOrder": 1
+        },
+        {
+          "title": "CLI and active learning",
+          "lineRange": [
+            135,
+            147
+          ],
+          "explanation": "This table lists mover.py's CLI subcommands (list, undo, correct) and the manual re-index command. `correct <id> <folder>` is the command-line entry point to active learning: it moves the file and then calls indexer.update_centroid so the folder's vector moves toward the corrected file.",
+          "tourOrder": 1
+        },
+        {
+          "title": "Notebooks and privacy",
+          "lineRange": [
+            149,
+            161
+          ],
+          "explanation": "Points to the two evaluation notebooks and states the privacy guarantee: embeddings are computed locally on CPU and no file data leaves the machine. The code supports this. The only model access is the local SentenceTransformer loaded in indexer.embed, and no module calls a network API."
+        }
+      ]
+    },
+    "app/config.py": {
+      "overview": "config.py is the shared configuration module that almost every other module imports. It anchors paths to the project root, loads config.json into the global CFG dict, fixes the downloads directory at startup, and supports hot reloads and atomic saves so the dashboard (a separate process) can change settings while the daemon runs. It also provides two small path helpers, norm() and is_hidden(), used throughout the indexer and watcher.",
+      "sections": [
+        {
+          "title": "Project-anchored paths",
+          "lineRange": [
+            1,
+            9
+          ],
+          "explanation": "BASE is computed from `__file__` rather than the current working directory, so the app finds config.json and data/ whether it is started by Task Scheduler, by double-clicking, or from inside `app/`. DATA is where the FAISS index, manifest, SQLite database and log live.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Loading config.json",
+          "lineRange": [
+            11,
+            23
+          ],
+          "explanation": "If config.json is missing, the module raises SystemExit with a hint to copy the template. This fails fast at import time rather than later with a confusing KeyError. The file's mtime is recorded for later reload checks. DOWNLOADS is resolved once and never reloaded, because the watchdog observer is already bound to that folder; the comment says that changing it requires a daemon restart.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Hot reload",
+          "lineRange": [
+            25,
+            39
+          ],
+          "explanation": "reload_if_changed() compares the file's mtime against the cached one and re-parses only when it has changed. It calls `CFG.update(new)` instead of rebinding CFG, because other modules imported the same dict object (`from app.config import CFG`). Rebinding would leave those modules holding stale references. OSError and ValueError are swallowed, so a half-written or invalid JSON file keeps the previous values. One side effect of update() is that keys removed from the file stay in CFG.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Atomic save",
+          "lineRange": [
+            41,
+            50
+          ],
+          "explanation": "save() merges updates into the on-disk JSON, writes them to a temp file named with the process id, then uses os.replace to swap it in atomically. A concurrent reader therefore never sees a partial file. It then updates the in-memory CFG and refreshes the cached mtime, so this process does not treat its own write as an external change."
+        },
+        {
+          "title": "Path helpers",
+          "lineRange": [
+            52,
+            68
+          ],
+          "explanation": "norm() produces a comparable path key: expanded, absolute and case-folded via os.path.normcase. This matters on Windows, where `C:\\Users` and `c:\\users` are the same folder. is_hidden() treats dotfiles, Office lock files (`~$`), and files with the Windows HIDDEN or SYSTEM attribute (desktop.ini, Thumbs.db) as hidden. The getattr fallbacks keep it working on non-Windows systems, where those stat constants and attributes do not exist.",
+          "tourOrder": 2
+        }
+      ]
+    },
+    "config.example.json": {
+      "overview": "This is the committed template for the gitignored config.json, and it holds every setting the pipeline reads. It groups into indexing settings (roots, ignore_dirs, sampling and weights), watcher settings (temp extensions and stability polling), and routing and execution settings (thresholds, margins, keyword boosts, dry run). Most numbers you see in later tour steps come from here.",
+      "sections": [
+        {
+          "title": "Index roots and exclusions",
+          "lineRange": [
+            1,
+            11
+          ],
+          "explanation": "`roots` are the destination trees indexer.iter_folders walks, and `downloads_dir` is the inbox the watcher observes. The indexer explicitly excludes the inbox from the index. `ignore_dirs` prunes system folders and developer noise such as node_modules, venv and .git; the indexer compares these names case-insensitively.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Centroid and model settings",
+          "lineRange": [
+            12,
+            19
+          ],
+          "explanation": "`max_files_per_folder` caps how many filenames are sampled per folder. `name_weight` (0.3) blends the folder-name embedding with the mean of the file-name embeddings, and `model_name` selects the sentence-transformers model. `aliases` expands acronyms such as `ml` and `pyq` into full phrases before embedding, which helps a small model match terse names. `context_depth` is present in the template, but none of the indexer code in this tour reads it; folder_text hardcodes the last two path parts.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Download stability settings",
+          "lineRange": [
+            20,
+            25
+          ],
+          "explanation": "`temp_extensions` lists in-progress browser download suffixes that the watcher ignores. `poll_interval`, `stable_checks` and `max_wait_seconds` drive watcher.wait_until_stable: a file must keep the same non-zero size and be openable for two consecutive 0.25 s polls, and the watcher gives up after 10 minutes.",
+          "tourOrder": 2
+        },
+        {
+          "title": "Routing and execution settings",
+          "lineRange": [
+            26,
+            41
+          ],
+          "explanation": "`confidence_threshold` decides whether mover.process moves a file or logs it as low confidence. `pdf_chars` limits how much text is extracted, and `filename_weight` (0.7) favors the filename over the content in the query vector. `descend_margin` and `tie_margin` control how far router.route descends into subfolders. `keyword_boosts` adds a fixed bonus to folders whose names contain certain terms when the query mentions related ones. `reindex_hours` sets the background rebuild interval, and `dry_run: true` is the safe default.",
+          "tourOrder": 2
+        }
+      ]
+    },
+    "requirements.txt": {
+      "overview": "requirements.txt pins the project's runtime dependency stack to exact versions. It covers vector search (faiss-cpu, numpy), the embedding model (sentence-transformers on top of torch and transformers), PDF text extraction (pypdf) and filesystem events (watchdog). Each library maps onto one pipeline stage covered in the tour.",
+      "sections": [
+        {
+          "title": "Pinned dependencies",
+          "lineRange": [
+            1,
+            7
+          ],
+          "explanation": "faiss-cpu supplies IndexFlatIP, used by indexer.py and router.py, and numpy does the centroid arithmetic. sentence-transformers, together with torch and transformers, produces the embeddings; indexer.embed imports it lazily, so commands that do not embed anything start quickly. pypdf reads the first page of PDFs in router.extract_text, and watchdog powers the Observer in watcher.py. Exact pins make installs reproducible, which matters because torch and transformers releases often change behavior.",
+          "tourOrder": 2
+        }
+      ]
+    },
+    "app/run.py": {
+      "overview": "run.py is the daemon's entry point and the script the autostart task launches with pythonw. Before importing the heavy modules it allows only one instance to run, redirects output to a timestamped log when there is no console, and waits for the downloads drive to mount. It then builds the index on first run, starts a periodic re-index thread and the watcher, and runs the main loop that passes each ready file to mover, watcher.report and notifier.",
+      "sections": [
+        {
+          "title": "Imports and path setup",
+          "lineRange": [
+            1,
+            13
+          ],
+          "explanation": "The sys.path insert makes `from app...` imports work when the file is run directly as `python app/run.py`. Only config is imported at this point; the heavy modules come later, once startup checks have passed. LOG points at data/organizer.log.",
+          "tourOrder": 3
+        },
+        {
+          "title": "Single-instance mutex",
+          "lineRange": [
+            15,
+            26
+          ],
+          "explanation": "On Windows, single_instance() creates a named mutex through ctypes. If GetLastError returns 183 (ERROR_ALREADY_EXISTS), another copy is already running and this process exits quietly. This stops the logon autostart and a manual run from competing for the same downloads. The handle is never closed, so the OS releases it when the process exits, even after a crash. On other platforms the check is skipped.",
+          "tourOrder": 3
+        },
+        {
+          "title": "Timestamped headless logging",
+          "lineRange": [
+            28,
+            53
+          ],
+          "explanation": "Under pythonw, sys.stdout is None and every print would be lost. log_to_file_if_headless() opens a line-buffered log, rotates it to `.1` once it exceeds 5 MB, and assigns both stdout and stderr to a _Timestamped wrapper. The wrapper adds a date and time prefix only at the start of each line, tracking line starts across partial writes, and delegates every other attribute (flush and so on) to the real file via __getattr__. Routing stderr through it means uncaught tracebacks also end up in the log.",
+          "tourOrder": 3
+        },
+        {
+          "title": "Startup guards",
+          "lineRange": [
+            55,
+            64
+          ],
+          "explanation": "These module-level statements run in order: enforce a single instance, set up logging, then poll every 30 seconds until the downloads directory exists, because at login the drive may not be mounted yet. Only after that does the script import indexer, mover, notifier and watcher. Delaying these imports avoids loading heavy modules in a process that is about to exit, and avoids the watcher's own directory check failing too early.",
+          "tourOrder": 3
+        },
+        {
+          "title": "Background re-index loop",
+          "lineRange": [
+            66,
+            85
+          ],
+          "explanation": "reindex_loop() sleeps until the index file is `reindex_hours` old, with a minimum of 60 seconds, then calls indexer.build(). Exceptions are caught so a failed rebuild does not kill the thread. Because the sleep is computed from the index file's mtime, restarting the daemon does not trigger an unnecessary rebuild. Before the thread starts, the script builds the index if it is missing, since route() would otherwise fail on the first download. The thread is a daemon thread, so it does not keep the process alive on shutdown.",
+          "tourOrder": 3
+        },
+        {
+          "title": "Main processing loop",
+          "lineRange": [
+            87,
+            106
+          ],
+          "explanation": "watcher.start() returns the running Observer, and the main thread then takes stable files from watcher.ready_queue. The one-second timeout keeps the loop responsive to Ctrl+C. Each file goes through mover.process, is printed via watcher.report, and triggers a toast via notifier.notify. A per-file try/except ensures one locked database or broken PDF cannot bring down the daemon. Routing happens only on this thread, so the shared router state is never accessed concurrently from the watcher's worker threads.",
+          "tourOrder": 3
+        }
+      ]
+    },
+    "app/indexer.py": {
+      "overview": "indexer.py builds and maintains the folder-centroid FAISS index that every routing decision is measured against. It lazily loads the sentence-transformers model, walks the configured roots, and represents each folder as a normalized blend of its name embedding and the mean embedding of sampled file names. It writes the index and manifest atomically. Beyond the full build, it provides incremental operations (add_folder, remove_folder, update_centroid, update_folder_on_file) that the watcher and the active-learning paths use to keep the index current without a full rebuild.",
+      "sections": [
+        {
+          "title": "Lazy model and embed()",
+          "lineRange": [
+            1,
+            27
+          ],
+          "explanation": "The model is loaded on first use behind a lock: importing torch and the model takes seconds, and CLI commands such as undo and list never need it. The lock prevents two threads (for example the background re-index and the main loop) from loading it twice. `normalize_embeddings=True` returns unit vectors, so inner products in FAISS equal cosine similarity. embed() returns None for empty input, so callers must avoid passing empty lists.",
+          "tourOrder": 4
+        },
+        {
+          "title": "Text helpers and sampling",
+          "lineRange": [
+            29,
+            47
+          ],
+          "explanation": "expand() replaces a whole token with its alias when one exists in config, and clean() turns underscores and hyphens into spaces so names like `os_notes-v2` tokenize better. sample_files() collects up to `max_files_per_folder` visible files without sorting, so the sample follows directory iteration order. folder_text() describes a folder by its last two path parts, child first, for example `Unit 3, Operating Systems`, which gives the folder name some context from its parent.",
+          "tourOrder": 4
+        },
+        {
+          "title": "Walking the roots",
+          "lineRange": [
+            49,
+            67
+          ],
+          "explanation": "iter_folders() uses os.walk with a silent onerror so unreadable directories do not abort the walk. Assigning to `dirnames[:]` in place prunes ignored and dot-prefixed folders, so os.walk never descends into them. A `seen` set of norm() keys avoids walking the same tree twice when roots overlap, for example `~/Documents` and `~/Documents/Work`. Each folder is yielded together with the root it came from, which build() uses to determine parent links.",
+          "tourOrder": 4
+        },
+        {
+          "title": "Full build of centroids",
+          "lineRange": [
+            69,
+            115
+          ],
+          "explanation": "build() reloads config first, since roots may have changed in the dashboard. It skips the downloads folder, checking both the raw and resolved path forms: a centroid built from unsorted downloads would attract every new file. All file stems are embedded in one batch, and `spans` records each folder's slice of that batch, which keeps the number of model calls low. Each centroid is `name_weight * name_vec + (1 - name_weight) * mean(file_vecs)`, re-normalized; folders without files use the name vector alone. The manifest records each folder's id, path, parent (None for a root) and file count. The router uses the parent links to descend the hierarchy.",
+          "tourOrder": 4
+        },
+        {
+          "title": "Loading and atomic saving",
+          "lineRange": [
+            117,
+            141
+          ],
+          "explanation": "load_index() raises FileNotFoundError with a helpful hint when the index is missing, and several callers catch that to trigger a build. _save() wraps the matrix in an exact IndexFlatIP and writes both files to temp names tagged with the process id and thread id, so the background re-index and a CLI `correct` cannot overwrite each other's temp files. The manifest is replaced first and the index second. Because the router reloads on the index's mtime, it reads the new manifest along with the new index.",
+          "tourOrder": 4
+        },
+        {
+          "title": "Single-folder vector and eligibility",
+          "lineRange": [
+            143,
+            190
+          ],
+          "explanation": "compute_folder_vector() repeats the build() centroid formula for a single folder, so incremental updates match what a full rebuild would produce. is_indexable_folder() applies the same rules as the full walk: the path must be a directory, not hidden, not the inbox, and must not have an ignored or dot-prefixed component below its matching root. Checking only the part of the path below the root means a root located under, say, a `.config` directory is still accepted."
+        },
+        {
+          "title": "Incremental add and remove",
+          "lineRange": [
+            192,
+            267
+          ],
+          "explanation": "add_folder() rebuilds the full matrix with `reconstruct_n`, then either overwrites the existing row or appends a new one with a manifest entry, and saves the whole index again. This works because IndexFlatIP is small and exact; a large approximate index would need a different approach. If no index exists, it falls back to build(). remove_folder() deletes the row and renumbers every manifest id so ids keep matching row positions, which the router relies on. Child folders of a removed folder are not removed here."
+        },
+        {
+          "title": "Centroid nudging",
+          "lineRange": [
+            269,
+            309
+          ],
+          "explanation": "update_centroid() is the active-learning step. It moves the folder's centroid toward a new vector with weight `a = 1/(n+1)`, where n is the folder's file count capped at `max_files_per_folder`, and re-normalizes the result. This works like adding one sample to a running mean, so folders with few files move a lot and large folders move little. Unknown folders are registered through add_folder instead. update_folder_on_file() embeds a new file's stem and nudges its parent folder this way. The `__main__` block lets `python app/indexer.py` run a full rebuild."
+        }
+      ]
+    },
+    "app/router.py": {
+      "overview": "router.py turns one downloaded file into a destination folder and a confidence score. It keeps a module-level copy of the FAISS index and manifest, reloading them when the index file's mtime changes. It extracts a normalized filename plus the start of the document text, builds a weighted query embedding, scores every folder, adds keyword boosts, and then descends the folder hierarchy from the best match while a child is clearly better. This is where the routing decision that mover.py acts on is made.",
+      "sections": [
+        {
+          "title": "Cached index state",
+          "lineRange": [
+            1,
+            15
+          ],
+          "explanation": "Module globals hold the FAISS index, the manifest, a parent-to-children map, lowercase folder names for keyword boosts, and the mtime of the index at the time it was loaded. router.py takes CFG, clean, embed and expand from indexer, so query vectors are computed exactly the way the folder centroids were.",
+          "tourOrder": 5
+        },
+        {
+          "title": "Reload on index change",
+          "lineRange": [
+            17,
+            38
+          ],
+          "explanation": "reload() records the mtime before reading the files. If a re-index finishes partway through the load, the next call sees a newer mtime and reloads again rather than keeping a mismatched copy. It rebuilds `_children` from each manifest entry's parent path. _ensure_loaded() runs before every route, so the long-running daemon picks up background rebuilds and incremental updates without restarting.",
+          "tourOrder": 5
+        },
+        {
+          "title": "Feature extraction",
+          "lineRange": [
+            40,
+            64
+          ],
+          "explanation": "The filename is cleaned by removing browser duplicate suffixes like `(1)`, applying clean(), and expanding aliases word by word. For PDFs, only the first page's text is extracted, with pypdf imported lazily. Plain-text formats read just `pdf_chars * 4` characters, so a multi-gigabyte CSV is never loaded into memory; the extra margin allows for the whitespace collapse that follows. Any extraction error falls back to an empty string, so a corrupt document is routed by its name alone.",
+          "tourOrder": 5
+        },
+        {
+          "title": "Query vector",
+          "lineRange": [
+            66,
+            73
+          ],
+          "explanation": "The filename embedding is always computed, using a placeholder `file` when the name is empty. When content exists, the query is `filename_weight * name_vec + (1 - filename_weight) * content_vec`, re-normalized so the FAISS inner products remain cosine similarities. The 0.7 default favors names, which tend to describe a document's topic more reliably than its first page.",
+          "tourOrder": 5
+        },
+        {
+          "title": "Keyword boosts",
+          "lineRange": [
+            75,
+            82
+          ],
+          "explanation": "Each configured rule checks whether any of its query terms appears in the combined name and content text. If one does, every folder whose lowercase name contains one of the rule's folder terms gets a flat bonus. This is a simple rule layer that corrects cases where embeddings miss a domain convention, such as 'PYQ' papers that belong in a 'PYQs' folder. Matching is by substring, so short terms can match more often than intended.",
+          "tourOrder": 5
+        },
+        {
+          "title": "Search and hierarchy descent",
+          "lineRange": [
+            84,
+            111
+          ],
+          "explanation": "route() searches with `k = ntotal`, scoring every folder, then copies the similarities into a dense array indexed by folder id so boosts and child lookups can address folders directly. Starting from the highest-scoring folder, it repeatedly moves to that folder's best child unless the child's score is more than `descend_margin` below the current folder's, or the top two children are within `tie_margin` of each other. Because the child only has to come close to the current folder's score, the router can pick a more specific folder even when it scores slightly lower, but it stops when the choice between siblings is unclear. The returned score is that of the final node, so the threshold in mover applies to the folder actually chosen.",
+          "tourOrder": 5
+        },
+        {
+          "title": "CLI entry",
+          "lineRange": [
+            113,
+            118
+          ],
+          "explanation": "Running `python app/router.py <file>` prints the score and predicted folder without moving anything. This is useful for checking how the router handles a file before enabling real moves. Arguments are joined so paths with spaces work without quoting."
+        }
+      ]
+    },
+    "app/watcher.py": {
+      "overview": "watcher.py is the ingestion stage, built on watchdog. A DownloadHandler watches the downloads folder, filters out hidden and temporary partial-download files, and starts a worker thread per file that waits until the file is stable and unlocked before putting it on ready_queue. A second RootsHandler watches the destination roots and sends folder and file changes to a background worker that updates the index incrementally. The module also contains the console reporting for processing results and a standalone `__main__` loop.",
+      "sections": [
+        {
+          "title": "Shared state",
+          "lineRange": [
+            1,
+            18
+          ],
+          "explanation": "TEMP_EXT is a lowercase set of in-progress download suffixes from config. `ready_queue` is the handoff point to the main thread in run.py. `_pending` with its lock removes duplicate submissions, because one download often fires several created and moved events. Note that the config import brings in CFG, DOWNLOADS and is_hidden but not `norm`, even though norm is used further down in this file.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Candidate and lock checks",
+          "lineRange": [
+            20,
+            36
+          ],
+          "explanation": "is_candidate() accepts only files directly inside the downloads folder (not subfolders) that are not hidden and do not have a temporary extension. is_unlocked() opens the file in `r+b` mode as a probe for exclusive locks held by the browser or antivirus. As the comment notes, `ab` would recreate a file that had just disappeared, whereas `r+b` fails cleanly.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Stability polling",
+          "lineRange": [
+            38,
+            59
+          ],
+          "explanation": "wait_until_stable() polls every `poll_interval` seconds until the size is non-zero, unchanged from the previous poll and the file is openable, for `stable_checks` consecutive polls. Any change resets the counter. It returns False if the file disappears, which happens when a browser renames its temp file, or when the `max_wait_seconds` deadline passes. This prevents routing a file that is still being written.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Per-file workers",
+          "lineRange": [
+            61,
+            77
+          ],
+          "explanation": "_submit() resolves the path, filters it, and registers it in `_pending` under the lock before starting a daemon thread. The `finally` in _worker always clears the pending entry, so a later event for the same path can be handled again. Because each file gets its own thread, a slow download cannot block other files from being detected.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Downloads event handler",
+          "lineRange": [
+            79,
+            86
+          ],
+          "explanation": "This is the watchdog handler pattern: subclass FileSystemEventHandler and override event methods. on_moved submits the destination path because browsers often download to `name.crdownload` and then rename it to the final name. The created event for the temporary file is filtered out, and the rename is what triggers routing.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Roots sync worker",
+          "lineRange": [
+            88,
+            122
+          ],
+          "explanation": "_roots_worker() runs on a single background thread that processes add, remove and file-added actions. Folder additions and removals call indexer.add_folder or remove_folder immediately. File additions are only recorded as parent folders in a set, and that set is flushed when 2 seconds have passed or the queue is empty. Batching this way means copying 100 files into one folder triggers one re-embed instead of 100. The indexer is imported inside the loop to avoid a circular import at module load time. This path uses add_folder, which recomputes the whole folder vector, rather than update_folder_on_file.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Roots event handler",
+          "lineRange": [
+            124,
+            164
+          ],
+          "explanation": "RootsHandler converts filesystem events into queue actions. A moved directory becomes a remove plus an add, and a moved file is treated as a new file at its destination. _is_relevant() excludes anything under the downloads folder and paths with ignored, dot-prefixed or `~$` components. Watch out: it calls `norm`, which this module never imports. The first `norm(...)` call is outside the try block, so it raises NameError when a roots event is handled, and the root-sync feature will not work until `norm` is added to the config import.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Starting the observer",
+          "lineRange": [
+            166,
+            190
+          ],
+          "explanation": "start() fails loudly if the downloads directory is missing, starts the roots worker at most once, and schedules a non-recursive watch on the downloads folder. Each existing root gets a recursive watch, except one that is the downloads folder itself. The same missing `norm` import applies here, but inside a try block: the NameError is caught and printed as a 'could not watch root' notice, so root watches are skipped without crashing. The observer runs on its own thread and is returned so the caller can stop and join it.",
+          "tourOrder": 6
+        },
+        {
+          "title": "Output and standalone loop",
+          "lineRange": [
+            192,
+            247
+          ],
+          "explanation": "use_utf8_stdout() reconfigures stdout to UTF-8 because redirected output on Windows defaults to cp1252, where emoji or non-Latin filenames would raise errors. report() maps each status from mover.process to a one-line console message. The `__main__` block repeats run.py's loop without the single-instance, logging and re-index setup, which makes it convenient for interactive testing."
+        }
+      ]
+    },
+    "app/mover.py": {
+      "overview": "mover.py turns the router's decision into an action. It moves a file only when the score clears the confidence threshold and dry run is off, resolves name collisions with timestamps, and records every outcome in the SQLite audit log through database.py. It also implements undo, and correct, which moves a file to the right folder and nudges that folder's centroid. A small CLI exposes these operations along with a recent-history list.",
+      "sections": [
+        {
+          "title": "Imports and usage",
+          "lineRange": [
+            1,
+            20
+          ],
+          "explanation": "mover depends on database for the audit log, on indexer.update_centroid for learning from corrections, and on router for routing and for rebuilding query vectors. `database.init()` runs at import time, so the schema exists before any command runs. USAGE documents the four CLI forms.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Collision-safe naming",
+          "lineRange": [
+            22,
+            33
+          ],
+          "explanation": "unique_path() returns the original name when it is free. Otherwise it appends a `_YYYYmmdd_HHMMSS` timestamp, then `_1`, `_2` and so on if several files arrive in the same second. Existing files are never overwritten, and undo uses the same function when it restores a file to Downloads.",
+          "tourOrder": 7
+        },
+        {
+          "title": "The process() decision chain",
+          "lineRange": [
+            35,
+            79
+          ],
+          "explanation": "process() first rejects anything that is not a regular file. The comment explains why: shutil.move's cross-drive fallback for a directory is copytree plus rmtree. It reloads config so threshold and dry-run changes from the dashboard take effect, and skips files that were just undone so they do not bounce straight back out of Downloads. The checks run in order: low confidence, missing destination, file already in place, dry run, and finally the real move. Every logged branch returns its database row id so notification buttons can act on that entry. Dry run is checked only after the threshold, so dry-run logs show which files would actually be moved.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Undo",
+          "lineRange": [
+            81,
+            105
+          ],
+          "explanation": "undo() only applies to rows with status moved or corrected. If the moved file is no longer at its destination, it marks the row `undo_failed_missing` instead of failing silently. The file is restored to its original folder under a unique name, and set_undone records where it went. That record is what database.recently_undone checks, so process() does not immediately route the restored file again.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Correct and learn",
+          "lineRange": [
+            107,
+            140
+          ],
+          "explanation": "correct() works out where the file currently is: at dest_path if it was moved or corrected, otherwise still at src_path. It moves the file first and learns second, as the comment explains: the first embed() call may take seconds to load the model, and the user should not wait for that before the file moves. It then marks the row corrected and calls update_centroid with the file's own query vector, the same vector the router would compute for it, so later similar files score higher for that folder. If the file is already in the right folder, the code skips the move and only updates the centroid.",
+          "tourOrder": 7
+        },
+        {
+          "title": "CLI dispatch",
+          "lineRange": [
+            142,
+            156
+          ],
+          "explanation": "The `__main__` block dispatches to undo, list (the last 10 rows with score and destination), correct (which requires a numeric id), or processes any other argument as a file path. Arguments are joined so unquoted paths with spaces still work. The `args[0] != \"correct\"` guard means a malformed `correct` command prints the usage text instead of being treated as a filename."
+        }
+      ]
+    },
+    "app/database.py": {
+      "overview": "The SQLite audit log for every routing decision. It owns a single `moves` table and exposes small helpers that the mover, notification actions, and dashboard API use to log, look up, and update rows. This is the persistence layer from tour Step 7 that makes undo, correction, and the review queue possible.",
+      "sections": [
+        {
+          "title": "Connection helper",
+          "lineRange": [
+            1,
+            18
+          ],
+          "explanation": "`DB_PATH` is anchored to the project's `data/` folder relative to this file, so it works regardless of the current working directory. `_run` opens a fresh connection per call with `contextlib.closing`, sets `sqlite3.Row` so rows can be indexed by column name, and commits every statement. The `fetch` argument picks the return value: one row, all rows, or `lastrowid` for inserts. A connection per call is slower than pooling but is safe across the watcher thread, the dashboard server threads, and the separate `actions.py` processes.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Schema",
+          "lineRange": [
+            20,
+            33
+          ],
+          "explanation": "`init()` creates the `moves` table idempotently with `CREATE TABLE IF NOT EXISTS`. Each row records the timestamp, filename, original `src_path`, optional `dest_path`, the model's `predicted_folder` and `score`, a free-text `status`, and a `corrected_folder` filled in when the user teaches the model. Status is a plain string (e.g. `moved`, `undone`, `corrected`) rather than an enum, so new states need no migration.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Logging and last move",
+          "lineRange": [
+            35,
+            47
+          ],
+          "explanation": "`log` inserts a new decision with a second-precision ISO timestamp and returns the new row id, which callers pass along to notifications and the UI. `last_moved` returns the newest row whose status is still `moved`, which is what an \"undo last\" action needs.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Status updates",
+          "lineRange": [
+            49,
+            62
+          ],
+          "explanation": "`set_status` changes the status and refreshes `ts`. `set_undone` also rewrites `src_path`, and its docstring explains why: undo may need to rename the restored file to avoid a clash, and later lookups (`recently_undone`, `mover.correct`) find the file by `src_path`. `set_correction` records the user's chosen folder without touching status.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Queries",
+          "lineRange": [
+            64,
+            79
+          ],
+          "explanation": "`recent(n)` returns the newest rows and backs the dashboard's history, stats, and review queue. `recently_undone` checks whether a path was undone within the last 60 seconds; this lets the watcher avoid immediately re-routing a file the user just restored to Downloads. `get` fetches a single row by id.",
+          "tourOrder": 7
+        },
+        {
+          "title": "Mark corrected",
+          "lineRange": [
+            81,
+            85
+          ],
+          "explanation": "`mark_corrected` updates the corrected folder, the new destination path, and sets status to `corrected` in one statement. Doing all three together keeps the row consistent after a user correction moves the file.",
+          "tourOrder": 7
+        }
+      ]
+    },
+    "app/notifier.py": {
+      "overview": "Shows Windows toast notifications with action buttons, without any extra Python package. It hands toast XML to a PowerShell script that uses the built-in WinRT bindings, and registers an `mldo:` URL protocol so button clicks launch `app/actions.py` in a new process. This is the notification half of tour Step 8.",
+      "sections": [
+        {
+          "title": "Design notes and constants",
+          "lineRange": [
+            1,
+            21
+          ],
+          "explanation": "The docstring explains the main design choice: buttons open `mldo:` links that Windows routes to `actions.py` in a new process, so they keep working from the Action Center even after the organizer restarts. The `sys.path` insert lets the file run directly as a script. `AUMID` is the AppUserModelID that names the notification source, and `SCHEME` is the custom protocol.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Encoded PowerShell script",
+          "lineRange": [
+            23,
+            34
+          ],
+          "explanation": "`_PS_SHOW` loads the WinRT `ToastNotificationManager` and `XmlDocument` types, parses XML from the `MLDO_TOAST_XML` environment variable, and shows the toast under the AUMID. The script is base64-encoded as UTF-16LE for `-EncodedCommand`, so it needs no shell quoting, and the dynamic XML travels in an environment variable rather than on the command line. `_registered` caches whether the registry setup has run in this process.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Registry registration",
+          "lineRange": [
+            36,
+            55
+          ],
+          "explanation": "`enabled()` limits notifications to Windows and respects the `notifications` config flag. `register()` writes per-user `HKCU\\Software\\Classes` keys, which need no admin rights: a display name for the AUMID, and an `mldo` protocol whose open command runs `pythonw.exe actions.py \"%1\"`. It prefers `pythonw.exe` so clicking a button does not flash a console window, and falls back to the current interpreter.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Building toast XML",
+          "lineRange": [
+            57,
+            72
+          ],
+          "explanation": "`link` builds URLs like `mldo:undo?id=42`. `toast_xml` assembles a `ToastGeneric` toast: text lines are escaped with `escape`, attributes with `quoteattr`, so file names containing `<` or quotes cannot break the XML. Each button and the optional body click use `activationType=\"protocol\"`, meaning Windows opens the link instead of calling back into a running app.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Fire-and-forget display",
+          "lineRange": [
+            74,
+            88
+          ],
+          "explanation": "`show` registers the protocol once per process, then starts PowerShell with `subprocess.Popen` and does not wait. The comment notes PowerShell takes about half a second to start, so blocking would stall the watcher. `CREATE_NO_WINDOW` and redirected stdio to `DEVNULL` keep it invisible.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Mover result to notification",
+          "lineRange": [
+            90,
+            127
+          ],
+          "explanation": "`notify` maps a mover result dict to a toast based on its `status`. A successful `moved` gets Open folder, Open, Undo, and Wrong folder buttons. Low-confidence and dry-run results offer Choose folder, plus Move to guess only when a predicted folder exists (inserted at index 2). `corrected`, `undone`, and error statuses get their own wording, and unknown statuses are silently ignored. Every action button carries the row id so `actions.py` can look the decision up in the database.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Manual smoke test",
+          "lineRange": [
+            129,
+            131
+          ],
+          "explanation": "Running `python app/notifier.py` directly shows a test toast, which is a quick way to confirm the registry and PowerShell path work on a machine."
+        }
+      ]
+    },
+    "app/actions.py": {
+      "overview": "The handler Windows runs when a notification button is clicked, for example `pythonw app/actions.py \"mldo:undo?id=42\"`. It strictly validates the link, loads the audit row, and either opens or reveals the file, or calls the mover to undo, accept, or correct. It closes the desktop feedback loop described in tour Step 8.",
+      "sections": [
+        {
+          "title": "Imports and allowed actions",
+          "lineRange": [
+            1,
+            14
+          ],
+          "explanation": "The `sys.path` insert makes `from app import ...` work when Windows launches the file as a standalone script. `ACTIONS` is the whitelist of verbs a link may request; anything else is rejected.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Strict link parsing",
+          "lineRange": [
+            16,
+            25
+          ],
+          "explanation": "`parse` turns `mldo:undo?id=42` into `('undo', 42)` using `urlsplit` and `parse_qs`. It strips a trailing `/` that Windows may append, and requires the right scheme, a whitelisted action, exactly one id, and an all-digit id. The docstring explains the strictness: protocol links can be triggered from outside, for example by a web page, so nothing else should be accepted.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Folder picker dialog",
+          "lineRange": [
+            27,
+            42
+          ],
+          "explanation": "`pick_folder` opens a native folder dialog through Tkinter. It tries to enable DPI awareness via `ctypes` for a sharp dialog on high-DPI screens, hides the empty root window, and keeps the dialog on top. The `finally` block destroys the root window even if the dialog raises.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Open and reveal helpers",
+          "lineRange": [
+            44,
+            63
+          ],
+          "explanation": "`open_item` opens a file with its default app via `os.startfile`, falling back to revealing it. `reveal` uses `explorer /select,` to highlight a file, opens a directory directly, or opens the parent folder if the path itself no longer exists. `api.py` reuses `reveal` for the dashboard's reveal button.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Dispatching an action",
+          "lineRange": [
+            65,
+            95
+          ],
+          "explanation": "`run` parses the link and loads the row; a missing row is ignored. The file's current location is `dest_path` unless the move was undone, in which case it is `src_path`. Open and reveal are handled before importing `mover`, which is deferred because it pulls in the heavy routing stack. Undo calls `mover.undo`, accept calls `mover.correct` with the predicted folder, and correct asks the user for a folder (starting near the prediction) before calling `mover.correct`. The result is shown as a follow-up notification.",
+          "tourOrder": 8
+        },
+        {
+          "title": "Script entry point",
+          "lineRange": [
+            97,
+            102
+          ],
+          "explanation": "The link comes from `sys.argv[1]`. Because `pythonw` has no console, any exception is reported as a toast, which is the only place the user would see it.",
+          "tourOrder": 8
+        }
+      ]
+    },
+    "app/api.py": {
+      "overview": "The data and action layer behind the dashboard. It is a set of plain functions that return JSON-serialisable dicts, so `launch_ui.py` stays a thin HTTP layer and the logic can be tested without a server. Heavy modules (mover, indexer) are imported only inside the actions that need them, so the dashboard starts quickly. This is the API half of tour Step 9.",
+      "sections": [
+        {
+          "title": "Module setup",
+          "lineRange": [
+            1,
+            29
+          ],
+          "explanation": "The docstring states the two design goals: plain functions instead of HTTP handlers, and lazy imports for heavy ML modules. On import it calls `database.init()` so the table exists before any query. `UNDOABLE` and `REVIEWABLE` are the status sets that decide which buttons a row gets and what appears in the review queue.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Helpers and row enrichment",
+          "lineRange": [
+            31,
+            91
+          ],
+          "explanation": "`daemon_running` checks for the named mutex that `run.py` holds for its lifetime via `OpenMutexW`, which is exact compared with guessing from log age; it returns `None` off Windows. `_current_path` and `_final_folder` work out where a file is now and where it ended up. `_row` adds UI flags (`file_exists`, `can_undo`, `can_accept`, `can_correct`) based on status and whether the file and predicted folder really exist on disk. `_manifest` caches the folder manifest by mtime and keeps the last good copy if the file is mid-write.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Status and history",
+          "lineRange": [
+            93,
+            139
+          ],
+          "explanation": "`status` hot-reloads config, counts all statuses, reads the index file's mtime, snapshots the re-index state under its lock, and returns everything the dashboard header and banners need. `history` clamps `limit` to 1-1000; when a filter or search is active it scans up to 5000 recent rows and filters in Python, with the special `review` filter matching any reviewable status. Search matches the filename or predicted folder, case-insensitively.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Review queue, stats, folders",
+          "lineRange": [
+            141,
+            212
+          ],
+          "explanation": "`review_queue` returns reviewable rows whose file is still at `src_path`, deduplicated by normalised path so a file logged twice shows one card. `stats` computes an acceptance rate: auto-moves kept plus low-confidence guesses accepted (a correction whose folder equals the prediction), divided by all judged outcomes including undos. It also returns scores for the histogram, top destinations, and a 14-day activity series. `folders` filters the manifest by all search terms and sorts shallow, well-populated folders first. `settings` exposes a fixed whitelist of config keys.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Feedback actions",
+          "lineRange": [
+            214,
+            255
+          ],
+          "explanation": "`BadRequest` subclasses `ValueError` so the HTTP layer can turn it into a 400. `_row_id` validates the id in a request body. `undo`, `undo_last`, `correct`, and `accept` delegate to `mover`, imported lazily; `accept` is a correction to the predicted folder, which is what drives active learning. `reveal` reuses `actions.reveal` on the file's current path.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Background re-index",
+          "lineRange": [
+            257,
+            280
+          ],
+          "explanation": "A module-level dict guarded by a `threading.Lock` tracks whether a re-index is running, when it started and finished, and any error. `reindex` refuses to start a second run, then launches `indexer.build()` on a daemon thread so the HTTP request returns immediately. `_do_reindex` always clears `running` in `finally`, so a failure cannot leave the dashboard stuck on \"Indexing\".",
+          "tourOrder": 9
+        },
+        {
+          "title": "Validated settings save",
+          "lineRange": [
+            282,
+            326
+          ],
+          "explanation": "`save_settings` validates each field it accepts before writing: the threshold must be a number between 0 and 1, booleans must really be booleans, `reindex_hours` must be at least 1, roots must be a non-empty list of existing directories, and aliases must map strings to strings (keys lowercased). Only known keys are collected into `updates`, so the dashboard cannot write arbitrary config. It then calls `config.save` and returns the fresh settings.",
+          "tourOrder": 9
+        }
+      ]
+    },
+    "launch_ui.py": {
+      "overview": "A standard-library HTTP server that serves the `ui/` folder and maps `/api/*` routes onto the plain functions in `app/api.py`. Because the dashboard can move files, it adds several protections: a Host header check against DNS rebinding, JSON-only POSTs, an Origin check, and a body size limit. This is the server half of tour Step 9.",
+      "sections": [
+        {
+          "title": "Security notes and constants",
+          "lineRange": [
+            1,
+            34
+          ],
+          "explanation": "The docstring describes the security model, including that JSON POSTs cannot be sent by a foreign page without a CORS preflight the server never approves. Note a mismatch: the docstring says the server listens only on 127.0.0.1, but `HOST` is `\"0.0.0.0\"`, which binds all interfaces. The Host and Origin checks still reject most non-local requests, but binding to `127.0.0.1` would match the documented intent. `MAX_BODY` caps POST bodies at 64 KiB.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Route tables",
+          "lineRange": [
+            36,
+            54
+          ],
+          "explanation": "Routing is two dictionaries from path to callable. GET routes receive the query dict, and lambdas adapt it to each API function's signature; `/api/config` is kept as an alias for older UI code. POST routes receive the parsed JSON body. Keeping routes declarative makes it easy to see the whole API surface at once.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Handler basics",
+          "lineRange": [
+            57,
+            95
+          ],
+          "explanation": "The handler extends `SimpleHTTPRequestHandler` with `directory=UI_DIR`, so static files come only from `ui/`. Logging is limited to POSTs because the dashboard polls every few seconds. `end_headers` adds `Cache-Control: no-store` and `nosniff` to every response. `_host_ok` rejects requests whose Host is not a localhost name. `_run` turns `api.BadRequest` into a 400 and any other exception into a 500 with the traceback printed.",
+          "tourOrder": 9
+        },
+        {
+          "title": "GET handling",
+          "lineRange": [
+            97,
+            114
+          ],
+          "explanation": "After the host check, `/` redirects to the dashboard. Known API paths get their query string flattened to single values and are dispatched through `_run`. Unknown `/api/` paths return a JSON 404 instead of falling through to static file serving, and everything else is served as a static file.",
+          "tourOrder": 9
+        },
+        {
+          "title": "POST handling",
+          "lineRange": [
+            116,
+            142
+          ],
+          "explanation": "POSTs pass a series of checks in order: host, known route, `Content-Type: application/json` (415 otherwise), an `Origin` that must be local when present, body size within `MAX_BODY`, valid JSON, and a JSON object rather than a list or scalar. Only then is the route called with the body dict. Requiring JSON is the key CSRF defence, since cross-site forms cannot send that content type without a preflight.",
+          "tourOrder": 9
+        },
+        {
+          "title": "Server startup",
+          "lineRange": [
+            145,
+            176
+          ],
+          "explanation": "`ThreadingHTTPServer` is used because a correction may load the embedding model for several seconds and a re-index runs in the background, while status polling must keep answering. `main` checks that `ui/` exists and, unless `--no-browser` is passed, opens the dashboard after a short delay on a daemon thread so the server is listening first.",
+          "tourOrder": 9
+        }
+      ]
+    },
+    "ui/dashboard.html": {
+      "overview": "The markup for the live control center. It defines the navbar with the watcher status pill, summary stat cards, five tabbed panels (Activity, Needs review, Insights, Folder index, Settings), a correct-folder dialog, and a toast stack. Most containers are empty and filled at runtime by `dashboard.js`, which looks them up by id (tour Step 10).",
+      "sections": [
+        {
+          "title": "Head and stylesheets",
+          "lineRange": [
+            1,
+            13
+          ],
+          "explanation": "Loads Inter, Lora, and JetBrains Mono from Google Fonts, then the shared `styles.css` design tokens followed by `dashboard.css` for dashboard-specific layout. Loading order matters: the dashboard sheet builds on the variables and base styles from `styles.css`.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Navbar and daemon pill",
+          "lineRange": [
+            14,
+            37
+          ],
+          "explanation": "The navbar links to the guide page and the dashboard. The `daemon-pill` starts with \"Checking...\" and is updated by the script from `/api/status` to show whether `app/run.py` is running.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Header, banners, stat cards",
+          "lineRange": [
+            39,
+            80
+          ],
+          "explanation": "The header holds the global Undo last move and Re-index buttons. `banner-stack` is an empty slot for warnings such as dry-run or a stopped watcher. Four stat cards (processed, auto-moved, needs review, prediction acceptance) use `–` placeholders that the script replaces with numbers.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Tab bar",
+          "lineRange": [
+            82,
+            89
+          ],
+          "explanation": "Each tab button uses `data-tab` to name its panel (`panel-<name>`), which is how the script switches panels and syncs the URL hash. The review tab includes a hidden badge for the pending count.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Activity and review panels",
+          "lineRange": [
+            91,
+            130
+          ],
+          "explanation": "The Activity panel has a search box, a status filter whose `review` option maps to the API's grouped review filter, a live indicator, and an empty `tbody` for routing rows. The Review panel explains that accepting or choosing a folder nudges the folder's vector, and provides an empty grid plus an empty state.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Insights and index panels",
+          "lineRange": [
+            132,
+            177
+          ],
+          "explanation": "Insights contains containers for the confidence histogram (with the threshold as a dashed line), outcome bars, top destinations, and a 14-day chart. The Folder index panel shows a summary card (count, last indexed, model, roots) and a searchable folder list.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Settings form",
+          "lineRange": [
+            179,
+            227
+          ],
+          "explanation": "A `novalidate` form with a threshold slider and a preview line, dry-run and notification toggles, a re-index interval, root folders one per line, and aliases as `short = full phrase` lines. The downloads folder is shown read-only, with a note to change it in config.json and restart, matching the fields that `api.save_settings` accepts.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Correct dialog and script",
+          "lineRange": [
+            230,
+            258
+          ],
+          "explanation": "A native `<dialog>` hosts the Move & teach flow: a search box that also accepts a pasted path, a results list, and a Move here button disabled until a folder is selected. The toast stack uses `aria-live=\"polite\"` so screen readers announce results. `dashboard.js` is loaded last, after all the ids it needs exist.",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "ui/dashboard.js": {
+      "overview": "The browser logic for the dashboard. Wrapped in an IIFE, it polls the JSON API every five seconds, renders activity, the review queue, insights, the folder index, and settings, and sends undo, accept, correct, re-index, and settings changes back to the server. All API data is inserted with text nodes rather than `innerHTML`, as the header comment notes (tour Step 10).",
+      "sections": [
+        {
+          "title": "Module state",
+          "lineRange": [
+            1,
+            22
+          ],
+          "explanation": "The IIFE with `\"use strict\"` keeps everything out of the global scope. A single `state` object tracks the latest status, stats, and settings, whether settings have unsaved edits, the highest row id seen (to detect new arrivals), the active tab, re-index progress, the poll timer, and offline status.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Fetch, DOM, and format helpers",
+          "lineRange": [
+            24,
+            139
+          ],
+          "explanation": "`api()` does a GET, or a JSON POST when a body is given, which satisfies the server's JSON-only rule. It turns network failures and non-OK responses into readable errors. `h()` is a tiny element builder: `on*` keys become listeners and children become text nodes, which is how untrusted file names stay safe. `svgIcon` only uses `innerHTML` with static icon markup. The rest are formatters (`basename`, `timeAgo`, `debounce`), status chips, and `confBar`, which colours a score relative to the current threshold.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Toasts and results",
+          "lineRange": [
+            141,
+            172
+          ],
+          "explanation": "`toast` builds a dismissable message with an optional action button and stays longer when it has one. `showResult` treats `error` and `undo_failed_missing` statuses as failures even when the HTTP request succeeded, because the API reports mover errors in the body rather than as HTTP errors.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Status, banners, acceptance",
+          "lineRange": [
+            174,
+            269
+          ],
+          "explanation": "`renderStatus` updates the daemon pill, subtitle, and stat cards, and manages the Re-index button. It detects when a re-index finishes by comparing `wasReindexing` with the current state and then shows a success or error toast. `renderBanners` rebuilds alerts for offline, stopped watcher, dry run (with a one-click Turn off that POSTs to settings), and re-index in progress. `renderAcceptance` shows the acceptance rate from `/api/stats`.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Activity table",
+          "lineRange": [
+            271,
+            365
+          ],
+          "explanation": "`destCell` picks what to show as the destination: the corrected folder (with the original guess), the moved file's folder, or the best guess. `actionButtons` uses the server's `can_*` flags so the UI never offers an action the backend would reject. `renderActivity` rebuilds rows, flashes and toasts rows newer than `maxSeenId`, and only announces new arrivals on the unfiltered view.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Review queue and row actions",
+          "lineRange": [
+            367,
+            476
+          ],
+          "explanation": "`renderReview` builds one card per pending file with its best guess and confidence, plus Accept guess and Choose folder buttons, and updates the tab badge. `busy` swaps a button to a spinner and restores its own saved markup afterwards. `doUndo`, `doAccept`, `undoLast`, and `reindex` POST to the API, report via toasts, and always call `refresh()` so the view reflects the new state.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Correct-folder dialog",
+          "lineRange": [
+            478,
+            566
+          ],
+          "explanation": "`openCorrect` seeds the search with the predicted folder's parent name, since the right answer is often a sibling folder. `searchCorrect` is debounced; if the input looks like a path it offers \"Use this path\" instead of searching the index. Clicking selects a folder and double-clicking submits. `submitCorrect` POSTs to `/api/correct` and mentions when the folder's centroid was updated, which is the active-learning feedback path.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Insights and folder index",
+          "lineRange": [
+            568,
+            675
+          ],
+          "explanation": "`renderHistogram` bins scores into 20 buckets and colours each bar by whether its lower edge is at or above the threshold, with a threshold marker. `barList` draws horizontal bars for outcomes and top destinations, and the daily chart shows the last 14 days. `loadStats` only re-renders panels that are visible. `renderIndexSummary` and the debounced `loadFolders` fill the Folder index tab.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Settings editing",
+          "lineRange": [
+            677,
+            771
+          ],
+          "explanation": "Aliases round-trip between an object and `short = full phrase` lines, with a line-numbered error for bad input. `loadSettings` skips reloading while the form has unsaved edits so polling does not wipe them. `renderThresholdPreview` shows how many past files would have been auto-moved at the chosen threshold. `saveSettings` posts the whole form and, if roots or aliases changed, offers a Re-index now action in the toast.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Tabs, polling, startup",
+          "lineRange": [
+            773,
+            868
+          ],
+          "explanation": "`setTab` toggles panels, syncs the URL hash with `replaceState`, and lazily loads data for the selected tab. `refresh` fetches status first and skips the rest when offline, then loads activity, review, and stats with `Promise.allSettled` so one failure does not block the others. `schedule` uses a chained `setTimeout` instead of `setInterval` and pauses while the page is hidden. `wire` attaches all listeners, and the `DOMContentLoaded` handler shows skeleton rows, restores the tab from the hash, and starts polling.",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "ui/styles.css": {
+      "overview": "The shared stylesheet for the guide page and the base layer for the dashboard. It defines design tokens as CSS custom properties on `:root`, a global reset, and an editorial style with hand-drawn pastel highlights and doodles. Most of the file styles the landing page sections; the dashboard loads it first and adds its own layout from a separate stylesheet (tour Step 10).",
+      "sections": [
+        {
+          "title": "Design tokens",
+          "lineRange": [
+            1,
+            48
+          ],
+          "explanation": "All colours, fonts, radii, shadows, and the transition timing live as custom properties on `:root`. Both pages reference these variables, so changing a token such as `--primary-blue` restyles both consistently. Three font stacks are defined: Lora for serif headings, Inter for body text, and JetBrains Mono for code and paths.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Reset and base",
+          "lineRange": [
+            50,
+            68
+          ],
+          "explanation": "A universal `box-sizing: border-box` reset with zero margins and padding, smooth scrolling, a 16px root size, and body text using the sans token with antialiasing.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Squiggly highlights",
+          "lineRange": [
+            70,
+            114
+          ],
+          "explanation": "Highlighted words are wrapped so an absolutely positioned SVG squiggle can sit just below the text with `z-index` layering and `pointer-events: none`. Colour variants (yellow, green, coral) set the stroke from the pastel tokens and add a soft drop shadow."
+        },
+        {
+          "title": "Doodles and privacy badge",
+          "lineRange": [
+            115,
+            310
+          ],
+          "explanation": "Styles for the hero illustration: a fixed-size wrapper, the hand-drawn privacy badge card, and floating doodles positioned around it. Three `@keyframes` wiggle animations give the doodles gentle motion."
+        },
+        {
+          "title": "Navigation, buttons, cards",
+          "lineRange": [
+            311,
+            444
+          ],
+          "explanation": "The sticky white navbar with a bottom border, the shared button styles, and base card styles. These are the pieces the dashboard reuses directly, such as `.navbar`, `.btn-primary`, and `.btn-secondary`.",
+          "tourOrder": 10
+        },
+        {
+          "title": "Hero and workflow cards",
+          "lineRange": [
+            445,
+            587
+          ],
+          "explanation": "The two-column hero layout and the right-hand selection panel of workflow cards that link to simulator presets on the guide page."
+        },
+        {
+          "title": "Sections and comparison",
+          "lineRange": [
+            588,
+            708
+          ],
+          "explanation": "Generic section spacing and titles, plus the problem-versus-solution comparison cards used in the Why It Works section."
+        },
+        {
+          "title": "Simulator and pipeline",
+          "lineRange": [
+            709,
+            971
+          ],
+          "explanation": "Styles for the interactive routing simulator: preset buttons, input columns, sliders, the step-by-step pipeline box, and the result card that shows a destination and confidence."
+        },
+        {
+          "title": "Guide, config builder, footer",
+          "lineRange": [
+            972,
+            1271
+          ],
+          "explanation": "The tabbed setup guide, terminal-style code boxes with copy buttons, the visual config.json builder, the architecture flow cards, and the footer."
+        },
+        {
+          "title": "Toasts, responsive, code chips",
+          "lineRange": [
+            1272,
+            1334
+          ],
+          "explanation": "A fixed bottom-right toast container and toast card. Two media queries collapse multi-column grids to one column below 960px (also hiding nav links) and the architecture row below 600px. The final rule styles inline `code` outside `pre` with a warm background; its comment notes this fixed chips that were previously light text on white and invisible.",
+          "tourOrder": 10
+        }
+      ]
+    },
+    "ui/index.html": {
+      "overview": "The project's landing and guide page. It explains the idea, offers an interactive routing simulator with presets and adjustable threshold and filename weight, walks through setup in tabs, provides a visual config.json builder, and summarises the pipeline architecture. Its behaviour comes from `app.js`, called through inline `onclick` and `oninput` handlers (tour Step 11).",
+      "sections": [
+        {
+          "title": "Head",
+          "lineRange": [
+            1,
+            12
+          ],
+          "explanation": "Loads fonts, including the handwriting faces Caveat and Patrick Hand used for the doodle style, and the shared `styles.css`. Unlike the dashboard, this page needs no extra stylesheet.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Navigation bar",
+          "lineRange": [
+            13,
+            42
+          ],
+          "explanation": "In-page anchor links to each section (Why It Works, Interactive Demo, How to Use, Configuration, Architecture) and an Open Dashboard button that links to `dashboard.html`.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Hero section",
+          "lineRange": [
+            44,
+            187
+          ],
+          "explanation": "A two-column hero with a serif headline, squiggle highlights, inline SVG doodles, and a badge stressing that everything runs locally. The right column holds workflow cards whose `onclick` calls `loadSimulatorPreset(n)` and jumps to the simulator, so each card demonstrates a different kind of file.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Problem vs solution",
+          "lineRange": [
+            189,
+            256
+          ],
+          "explanation": "The Why It Works section compares manual organisation with the embedding-based approach, setting up the motivation before the demo."
+        },
+        {
+          "title": "Routing simulator",
+          "lineRange": [
+            258,
+            379
+          ],
+          "explanation": "Preset buttons load sample files, and the inputs let the user edit a filename and content and adjust the confidence threshold and filename weight sliders, mirroring `confidence_threshold` and `filename_weight` in config. A four-step pipeline view (stable download, alias expansion, centroid matching, safe move) and a result card with Undo and Teach Different Folder buttons illustrate the ideas from tour Steps 4 and 5. All of this is client-side and handled by `app.js`.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Setup guide tabs",
+          "lineRange": [
+            381,
+            564
+          ],
+          "explanation": "Five tabs switched by `switchGuideTab`: install, config, indexing, running, and CLI. The config tab explains `downloads_dir`, `roots`, `confidence_threshold`, and `aliases`, and shows a sample config.json with a copy button.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Config builder",
+          "lineRange": [
+            566,
+            627
+          ],
+          "explanation": "A form whose inputs call `generateConfigJson()` on every change to regenerate a config.json preview, covering downloads folder, roots, threshold, filename weight, notifications, and dry run. A Copy JSON button copies the generated text, giving users a quick way to produce the file described in tour Step 2.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Architecture flow",
+          "lineRange": [
+            629,
+            668
+          ],
+          "explanation": "Four numbered cards summarise the pipeline: watchdog sensor, text extraction, FAISS search over 384-dimensional embeddings with descend margin checks, and the safe mover with SQLite logging and notification actions."
+        },
+        {
+          "title": "Footer and script",
+          "lineRange": [
+            670,
+            697
+          ],
+          "explanation": "The footer, a toast container used by the page's copy and simulator feedback, and the `app.js` include at the end of the body so all referenced elements exist before it runs."
+        }
+      ]
+    },
+    "ui/app.js": {
+      "overview": "Plain-JavaScript behavior for the guide page (ui/index.html). It drives a client-side routing simulator that mimics the watch, extract, embed, and move pipeline, a tabbed setup guide, a live config.json builder, and small helpers such as toasts and clipboard copy. Nothing here calls the real router: the simulator uses canned presets and keyword rules, and the only backend contact is an optional /api/status ping. This is the hands-on companion described in tour step 11.",
+      "sections": [
+        {
+          "title": "Simulator presets",
+          "lineRange": [
+            1,
+            51
+          ],
+          "explanation": "`SIM_PRESETS` holds five sample downloads, each with a filename, sample content, a hard-coded destination, a pre-baked similarity score, and the alias expansions that would fire. These are demonstration data, not output from the real model. Three module-level variables track the selected preset, a re-entrancy guard (`isSimulating`), and the last simulated move so the undo button has something to revert.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Page bootstrap and hero toggle",
+          "lineRange": [
+            53,
+            77
+          ],
+          "explanation": "On `DOMContentLoaded` the page renders the initial config JSON and checks whether the daemon backend is reachable. `toggleComparisonView` switches the hero section between the before and after views by swapping `active` and `hidden` classes. All handlers are global functions so the HTML can call them through inline `onclick` attributes.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Preset loading and sliders",
+          "lineRange": [
+            79,
+            107
+          ],
+          "explanation": "`loadSimulatorPreset` highlights the chosen preset pill, copies its filename and content into the form, and runs the simulation straight away. `updateSimSlider` updates the threshold or weight label (formatted to two decimals) and re-runs the simulation, so slider changes give instant feedback.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Score and destination selection",
+          "lineRange": [
+            109,
+            149
+          ],
+          "explanation": "`runSimulation` returns early if a run is already animating. If the filename matches the active preset it uses that preset's destination and score. Otherwise it falls back to keyword checks (gate/flat, transformer/attention, bank/statement, gradient), a deliberately simple stand-in for embedding similarity. The unmatched branch gives 0.44 so that the below-threshold path can be shown. The filename-weight slider then scales the score, clamped to the range [0.2, 0.99].",
+          "tourOrder": 11
+        },
+        {
+          "title": "Animated four-step pipeline",
+          "lineRange": [
+            151,
+            220
+          ],
+          "explanation": "Nested `setTimeout` calls (250, 280 and 300 ms) step through four pipeline cards in turn: lock check, text extraction with alias expansion, embedding against centroids, and the final move. The last step compares `finalScore` with the threshold. Above it, the page shows a move and an undo button and fills `lastSimulatedFile`. Below it, the page reports that the file stays in Downloads, which mirrors the real daemon's rule of leaving a file alone when confidence is low. The SQLite row ID shown is random and the \"142 folder centroids\" text is fixed, so both are cosmetic.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Simulated undo and correct",
+          "lineRange": [
+            222,
+            245
+          ],
+          "explanation": "`undoSimulatedMove` and `promptSimCorrect` act out the real undo and correct (teach) commands. Correct uses a browser `prompt()` for the new folder. Both only update DOM text and show a toast. No centroid is actually nudged, even though the toast says the centroid cluster was updated.",
+          "tourOrder": 11
+        },
+        {
+          "title": "Guide tabs and config builder",
+          "lineRange": [
+            247,
+            300
+          ],
+          "explanation": "`switchGuideTab` swaps the active tab panel. `generateConfigJson` reads the builder form (downloads dir, newline-separated roots, threshold, filename weight, notifications, dry run) and prints a pretty-printed object shaped like the project's config.json. Defaults fill any blanks: two example roots, a fixed ignore list, sample aliases (flat, pyq, ml), temp-download extensions, and a 1.0 s poll interval. It runs on page load and on every slider change, so the preview always matches the form.",
+          "tourOrder": 11
+        },
+        {
+          "title": "UI helpers and backend probe",
+          "lineRange": [
+            302,
+            362
+          ],
+          "explanation": "`simulateUndo` handles the static undo button in the hero. `copySnippet` uses `navigator.clipboard` and briefly changes the button label, with a toast fallback if the copy fails. `showToast` adds a toast that fades out after 3.5 s. It interpolates `message` into `innerHTML`, which is fine for these fixed strings but would be unsafe for untrusted input. `checkBackendStatus` fetches `/api/status` and, if a daemon answers, changes the badge to show the indexed-folder count. Errors are ignored so the page also works as a standalone static page.",
+          "tourOrder": 11
+        }
+      ]
+    },
+    "tests/test_fixes.py": {
+      "overview": "A standalone regression script, not a pytest suite. It copies app/ into a temporary sandbox project with its own config.json and a synthetic folder tree, then runs checks against the config, indexer, watcher, mover, router, database, notifier, and actions modules. Each check prints PASS or FAIL, and the script exits non-zero if any check failed. It guards the bug fixes across the pipeline covered by the tour, as described in step 12.",
+      "sections": [
+        {
+          "title": "Sandbox construction",
+          "lineRange": [
+            1,
+            39
+          ],
+          "explanation": "The script copies `app/` into a fresh temp directory so the real database, FAISS index, and files are never touched. It builds a tree with course folders, a `$Recycle.Bin`, a pre-sorted inbox subfolder, and a `desktop.ini` that `attrib +h +s` marks hidden (a Windows-specific step). The config deliberately uses overlapping roots and a 0.0 threshold so every file gets routed. The working directory is changed to the temp root, not the project, to prove that paths do not depend on the CWD.",
+          "tourOrder": 12
+        },
+        {
+          "title": "check() helper",
+          "lineRange": [
+            41,
+            45
+          ],
+          "explanation": "A minimal assertion helper. It prints PASS or FAIL, plus optional detail on failure, and collects the names of failed checks instead of raising. Every check therefore runs, and the summary at the end lists all failures.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Config and indexer checks",
+          "lineRange": [
+            47,
+            64
+          ],
+          "explanation": "The script asserts that importing `config` and `indexer` does not load `sentence_transformers`, because lazy model loading keeps undo and toast-button actions fast. It then builds the index and checks four things: the index is written under the project's `data/`, the inbox itself is excluded as a destination while its subfolders stay indexed, `$Recycle.Bin` is filtered regardless of case, overlapping roots produce no duplicates, and hidden `desktop.ini` files are not counted as content samples.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Watcher and mover guards",
+          "lineRange": [
+            66,
+            85
+          ],
+          "explanation": "These checks confirm that `is_unlocked` does not create missing files as a side effect, that hidden files are not download candidates while normal files are, and that `mover.process` ignores empty paths and directories. A 15 MB text file checks that `router.extract_text` limits the extracted content to `pdf_chars`.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Move, undo, and correct flow",
+          "lineRange": [
+            87,
+            114
+          ],
+          "explanation": "This is the end-to-end flow. A file is moved, then a newer file with the same name appears in the inbox, so undo has to restore to a different name. The database row is updated to the restored path, and the watcher then ignores that file (`ignored_after_undo`). `correct` is given a target path in upper case with forward slashes and a trailing slash, and must still find the centroid to update. Re-correcting while a decoy with the same name sits at the source path must move the tracked file and leave the decoy alone.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Per-row undo",
+          "lineRange": [
+            116,
+            126
+          ],
+          "explanation": "Two files are processed, and each result must carry its own database row ID. `undo(id)` must restore that specific file rather than the most recent one, and undoing the same row a second time must return an error status. This is what lets the Undo button on an older toast act on the right file.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Toast XML and action links",
+          "lineRange": [
+            128,
+            160
+          ],
+          "explanation": "`notifier.toast_xml` is fed a filename containing `<`, `&`, and quote characters, and `minidom` must parse the output. This proves the XML escaping works. `notifier.show` is monkeypatched to record calls instead of showing a toast, which lets the test check the folder label and the button order. `actions.parse` must accept valid `mldo:` links, including a trailing slash, and raise `ValueError` for unknown verbs, other schemes, injected separators, missing IDs, and duplicate parameters.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Empty rebuild and teardown",
+          "lineRange": [
+            162,
+            169
+          ],
+          "explanation": "Rebuilding with a root that does not exist must not crash and must not delete the existing index. The script then prints the summary, leaves the work directory before deleting it (Windows cannot remove the current directory), and exits with status 1 on any failure so CI can rely on it.",
+          "tourOrder": 12
+        }
+      ]
+    },
+    "tests/test_phase5.py": {
+      "overview": "A script-style test for the Phase 5 incremental index and active-learning features. It reuses the sandbox pattern from test_fixes.py (copied app/, temporary tree, config built from config.example.json) and uses plain asserts to check that folders can be added to and removed from the FAISS index without a full rebuild, that the router finds a new folder immediately, and that centroid nudging persists. Tour step 12 pairs it with test_fixes.py.",
+      "sections": [
+        {
+          "title": "Sandbox setup",
+          "lineRange": [
+            1,
+            41
+          ],
+          "explanation": "The script copies `app/` into a temp project and creates a small tree: two course folders, each with one text file, plus an inbox. The config comes from `config.example.json` rather than the real config.json, with a 0.5 threshold and notifications turned off. As in test_fixes.py, it changes into the work directory and puts the sandbox first on `sys.path` before importing `config`, `indexer`, and `router`.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Initial build baseline",
+          "lineRange": [
+            43,
+            50
+          ],
+          "explanation": "`indexer.build()` indexes the tree, and the test asserts exactly 4 folders. That count is the root, Courses, and the two subject folders, with the inbox excluded as a destination. The count is the baseline for the add and remove steps.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Add folder and route to it",
+          "lineRange": [
+            52,
+            71
+          ],
+          "explanation": "A new Operating Systems folder is created, and `indexer.add_folder` must add it incrementally. The manifest length and FAISS `ntotal` must both grow by one. `router.route` on a deadlock file inside it must then return that folder, which proves a new folder is routable without a full rebuild.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Centroid nudge",
+          "lineRange": [
+            73,
+            80
+          ],
+          "explanation": "An embedding of unrelated text (memory paging) is passed to `indexer.update_centroid`. This simulates a correction teaching the folder. After reloading, the test only checks that `n_files` was incremented, so it confirms the update was saved but does not check how the vector moved.",
+          "tourOrder": 12
+        },
+        {
+          "title": "Remove folder and cleanup",
+          "lineRange": [
+            82,
+            93
+          ],
+          "explanation": "`indexer.remove_folder` must shrink both the manifest and the FAISS index back to the baseline and drop the folder's path. The print message says IDs are renumbered, but the asserts check only the counts and that the path is gone. Unlike test_fixes.py, the script deletes the temp tree while still inside it, and it relies on an assert raising to signal failure.",
+          "tourOrder": 12
+        }
+      ]
+    },
+    "scripts/benchmark_routing.py": {
+      "overview": "A benchmark script that routes 50 synthetic downloads through the real router against the live index. It records extraction, embedding, and routing latency plus the similarity score for each file, prints summary statistics, and writes data/benchmark_results.json, which notebook 02 then analyses. Tour step 13 presents it as the empirical check on the routing design.",
+      "sections": [
+        {
+          "title": "Imports and project path",
+          "lineRange": [
+            1,
+            16
+          ],
+          "explanation": "The script puts the project root on `sys.path` and imports from the real modules: `load_index` from the indexer, and `route`, `extract_text`, `query_vector`, `embed`, and `CFG` from the router. Because nothing is sandboxed, it measures against whatever index and config are currently in `data/`.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Benchmark sample corpus",
+          "lineRange": [
+            18,
+            82
+          ],
+          "explanation": "`BENCHMARK_SAMPLES` lists 50 filename and text pairs grouped by theme: GATE CS core, ML/DL papers, data-science code, finance and personal documents, certificates, software engineering files, and a final block of vague edge cases (receipts, empty image text, raw CSV). The edge cases are meant to score low and exercise the below-threshold path. There are no expected destination labels, so the benchmark measures scores and latency, not accuracy.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Index load and warm-up",
+          "lineRange": [
+            84,
+            101
+          ],
+          "explanation": "The script times `load_index`, prints the vector-store stats, the model name, and the threshold, then embeds one throwaway query. The warm-up keeps the one-time model load out of the per-file timings.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Per-file timing loop",
+          "lineRange": [
+            103,
+            153
+          ],
+          "explanation": "Each sample is written to a temp directory. Files named `.pdf` are saved as `.txt` instead, and the `PdfWriter` that is created is never used, so PDF parsing is never measured. Extraction and `query_vector` are timed separately. Then `route()` is timed, but `route` repeats the extraction and embedding internally, so `t_search_ms` covers the whole pipeline, not just the FAISS search. `t_total` is measured from the start of extraction and so includes everything twice. The temp directory is deleted afterwards.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Statistics report",
+          "lineRange": [
+            155,
+            188
+          ],
+          "explanation": "Using numpy, the script counts how many files score above the threshold (auto-routed) and how many fall back to review, and reports mean, median, p95, and max latency. It flags a 500 ms SLA as met only if the slowest query is under it, and prints the score distribution and the averages for each component.",
+          "tourOrder": 13
+        },
+        {
+          "title": "JSON output and entry point",
+          "lineRange": [
+            190,
+            210
+          ],
+          "explanation": "The rounded summary metrics and the full per-sample list are written to `data/benchmark_results.json`, the file notebook 02 loads. The `__main__` guard means importing the module does not start a benchmark run.",
+          "tourOrder": 13
+        }
+      ]
+    },
+    "notebooks/01_indexing_evaluation.ipynb": {
+      "overview": "A Jupyter notebook (line ranges refer to the raw .ipynb JSON) that explains and checks how folder centroids are built. It states the hybrid name-plus-content centroid formula, inspects the live FAISS index, compares name-only, content-only, and hybrid vectors for one folder, and prints a similarity matrix across topic categories. Tour step 13 uses it to show the indexing design decisions in practice. All cells are saved without outputs, so every number has to be reproduced by running the notebook.",
+      "sections": [
+        {
+          "title": "Centroid formulation",
+          "lineRange": [
+            3,
+            30
+          ],
+          "explanation": "The opening markdown cell defines the folder centroid as `w * v_name + (1 - w) * mean(v_files)`, normalized to unit length so that FAISS inner-product search equals cosine similarity. It sets K <= 20 sampled files and names w as the name weight from config.json.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Setup imports",
+          "lineRange": [
+            31,
+            53
+          ],
+          "explanation": "The notebook puts the project root (the parent of the notebook's working directory) on `sys.path` and imports indexer internals: `load_index`, `CFG`, `embed`, `clean`, `folder_text`, and `sample_files`. It prints the model name and the configured `name_weight`. It must be run from the notebooks/ directory for the path to resolve.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Inspect the live index",
+          "lineRange": [
+            54,
+            78
+          ],
+          "explanation": "This cell loads the real index and manifest and prints the folder count, the vector count, and the embedding dimension (`index.d`), followed by the first five manifest entries with their IDs, file counts, and paths.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Strategy comparison",
+          "lineRange": [
+            79,
+            131
+          ],
+          "explanation": "The notebook picks a folder with at least 3 files and builds three vectors: a name-only embedding from `folder_text`, a content-only vector from the mean of embeddings of cleaned file stems (filenames, not file bodies), and a hybrid with w = 0.3, which is hard-coded rather than read from CFG. Pairwise dot products show how far each strategy pulls away from the others. An empty folder falls back to the name vector.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Category separation matrix",
+          "lineRange": [
+            132,
+            163
+          ],
+          "explanation": "Four topic descriptions (FLAT, Deep Learning, OS, Finance) are embedded and compared in a 4x4 cosine-similarity matrix printed as a formatted table. Low off-diagonal values indicate that distinct topics are separated in the embedding space.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Conclusions and metadata",
+          "lineRange": [
+            164,
+            185
+          ],
+          "explanation": "The closing markdown argues for the hybrid strategy: names fail for generic folders, content fails for empty ones, and the hybrid handles both. It also states that cross-category similarity is below 0.30. That figure is written as a conclusion, not computed in a cell, so treat it as a claim to verify. Below that is the standard nbformat 4 metadata.",
+          "tourOrder": 13
+        }
+      ]
+    },
+    "notebooks/02_routing_benchmarks.ipynb": {
+      "overview": "A Jupyter notebook (line ranges refer to the raw .ipynb JSON) that analyses the output of scripts/benchmark_routing.py. It summarizes the routing pipeline, loads data/benchmark_results.json, breaks latency down by component, sweeps the confidence threshold, and draws an ASCII histogram of scores. It is the analysis half of tour step 13. No outputs are saved, so the figures depend on a fresh benchmark run.",
+      "sections": [
+        {
+          "title": "Pipeline overview",
+          "lineRange": [
+            3,
+            22
+          ],
+          "explanation": "The markdown header lists the four routing stages: filename tokenization with acronym expansion plus first-page PDF text, 384-dimensional MiniLM embedding, exact inner-product FAISS search, and hierarchy descent with a keyword bonus controlled by `descend_margin`.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Setup and config readout",
+          "lineRange": [
+            23,
+            45
+          ],
+          "explanation": "The setup cell puts the project root on `sys.path`, imports the router and indexer entry points, and prints the active `confidence_threshold`, `filename_weight`, and `descend_margin` from CFG. Several imports (`route`, `query_vector`, `load_index`, `time`) are never used later. Only the precomputed results are analysed.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Load benchmark results",
+          "lineRange": [
+            46,
+            74
+          ],
+          "explanation": "This cell reads `data/benchmark_results.json` if it exists and prints the headline metrics. If the file is missing it prints a hint to run the benchmark script and sets `samples` to an empty list, so every later cell is guarded by `if samples:` and does nothing.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Latency decomposition",
+          "lineRange": [
+            75,
+            106
+          ],
+          "explanation": "The notebook tabulates mean and p95 for extraction, embedding, the search stage, and the total, and checks a 500 ms SLA against the maximum. Because the benchmark's search timing wraps a full `route()` call, the third row actually includes extraction and embedding again.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Threshold sweep",
+          "lineRange": [
+            107,
+            134
+          ],
+          "explanation": "This cell sweeps 11 thresholds from 0.20 to 0.70 with `np.linspace`, which is narrower than the 0.80 upper bound the markdown mentions. For each threshold it prints the auto-move percentage and the review percentage, and marks 0.50 as the default. It also defines `scores`, which the next cell relies on.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Score histogram",
+          "lineRange": [
+            135,
+            160
+          ],
+          "explanation": "`np.histogram` with 10 bins over [0, 1] is drawn as bars of block characters scaled to 40 columns. An asterisk marks the bin containing the 0.50 threshold. The cell depends on `scores` from the previous cell, so the cells have to run in order.",
+          "tourOrder": 13
+        },
+        {
+          "title": "Conclusions and metadata",
+          "lineRange": [
+            161,
+            180
+          ],
+          "explanation": "The closing markdown claims about 75 ms end-to-end latency, safe separation at 0.50, and fully offline inference. These are prose claims rather than computed outputs. The standard notebook metadata follows.",
+          "tourOrder": 13
+        }
+      ]
+    },
+    "scripts/install_autostart.ps1": {
+      "overview": "A PowerShell script that registers the organizer daemon as a Windows Scheduled Task. The task runs app/run.py with the venv's pythonw.exe at every logon and stays running even on battery or after a crash. Tour step 14 covers it: this is how the entry point becomes an always-on background service.",
+      "sections": [
+        {
+          "title": "Paths and preconditions",
+          "lineRange": [
+            1,
+            11
+          ],
+          "explanation": "`$ErrorActionPreference = \"Stop\"` turns any cmdlet error into a terminating error. The project root is derived from `$PSScriptRoot`, so the script works from any working directory. It targets `venv\\Scripts\\pythonw.exe`, which runs Python without a console window, and stops early with a clear message if the venv has not been created.",
+          "tourOrder": 14
+        },
+        {
+          "title": "Action and logon trigger",
+          "lineRange": [
+            13,
+            15
+          ],
+          "explanation": "The action quotes both the interpreter and script paths with backtick-escaped quotes, because the project path may contain spaces. It also sets the working directory to the project. The trigger fires at logon for the current user, with a 30 second delay (`PT30S`) so drives and the network are ready.",
+          "tourOrder": 14
+        },
+        {
+          "title": "Task settings and principal",
+          "lineRange": [
+            17,
+            23
+          ],
+          "explanation": "These settings override Task Scheduler defaults that would stop the task on battery and end it after 3 days. `ExecutionTimeLimit` of zero means no time limit. The task restarts up to 3 times at one-minute intervals, and `IgnoreNew` prevents a second copy from starting. The principal runs it interactively as the user with Limited rights, with no elevation, so toasts appear in the user's session.",
+          "tourOrder": 14
+        },
+        {
+          "title": "Register and start",
+          "lineRange": [
+            25,
+            30
+          ],
+          "explanation": "`Register-ScheduledTask -Force` replaces any existing task with the same name, so running the installer again is safe. The task is started immediately rather than waiting for the next logon, and the script prints the location of the log file in `data/`, since a pythonw process has no console to write to.",
+          "tourOrder": 14
+        }
+      ]
+    },
+    "scripts/uninstall_autostart.ps1": {
+      "overview": "The counterpart to install_autostart.ps1. It stops the running organizer task and unregisters it from Task Scheduler, so the daemon no longer starts at logon. Tour step 14 pairs it with the installer.",
+      "sections": [
+        {
+          "title": "Stop and unregister the task",
+          "lineRange": [
+            1,
+            7
+          ],
+          "explanation": "The script uses the same task name as the installer, so the two must stay in sync. `Stop-ScheduledTask` ends the running instance, and `Unregister-ScheduledTask -Confirm:$false` removes the task without prompting. Both use `-ErrorAction SilentlyContinue`, so running the script when the task does not exist is harmless. The trade-off is that real failures are also hidden, and the success message prints either way.",
+          "tourOrder": 14
+        }
+      ]
+    },
+    "notebooks/test_query.py": {
+      "overview": "Ad-hoc command-line script that prints the top-5 raw FAISS matches for a filename query and compares them with the router's final pick.",
+      "sections": []
+    },
+    "ui/dashboard.css": {
+      "overview": "Dashboard-specific stylesheet layered on the design tokens, navbar and buttons from styles.css, styling stat cards, tabs, activity table, review grid, insight charts (histogram, bar lists, daily chart), folder index, settings form and the correction modal.",
+      "sections": []
+    }
+  }
+}

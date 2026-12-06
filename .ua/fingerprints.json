@@ -1,0 +1,2005 @@
+{
+  "version": "1.0.0",
+  "gitCommitHash": "0b44aac412907c3973f30e0745368df439904abf",
+  "generatedAt": "2026-11-23T14:36:16.991Z",
+  "files": {
+    "README.md": {
+      "filePath": "README.md",
+      "contentHash": "072b3c0a6b9e1667d70dab663ade81bc8a2c33ff92405654f1b3fe4cd773cd64",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 162,
+      "hasStructuralAnalysis": false
+    },
+    "app/actions.py": {
+      "filePath": "app/actions.py",
+      "contentHash": "b759e1b3c2b4f1ced1cb5db4d8d7218fc039a4e4b8ab068fb0b2c7d5442e4e7b",
+      "functions": [
+        {
+          "name": "parse",
+          "params": [
+            "target"
+          ],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "pick_folder",
+          "params": [
+            "title",
+            "start"
+          ],
+          "exported": true,
+          "lineCount": 16
+        },
+        {
+          "name": "open_item",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "reveal",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "run",
+          "params": [
+            "target"
+          ],
+          "exported": true,
+          "lineCount": 31
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "subprocess",
+          "specifiers": [
+            "subprocess"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "urllib.parse",
+          "specifiers": [
+            "parse_qs",
+            "urlsplit"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "database",
+            "notifier"
+          ]
+        }
+      ],
+      "exports": [
+        "parse",
+        "pick_folder",
+        "open_item",
+        "reveal",
+        "run"
+      ],
+      "totalLines": 103,
+      "hasStructuralAnalysis": true
+    },
+    "app/api.py": {
+      "filePath": "app/api.py",
+      "contentHash": "b94f648c516c4792acaf49788b00217c6132e3892eef81b0937f1bd8f92380ae",
+      "functions": [
+        {
+          "name": "daemon_running",
+          "params": [],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "_current_path",
+          "params": [
+            "row"
+          ],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "_final_folder",
+          "params": [
+            "row"
+          ],
+          "exported": true,
+          "lineCount": 6
+        },
+        {
+          "name": "_row",
+          "params": [
+            "row"
+          ],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "_manifest",
+          "params": [],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "_iso",
+          "params": [
+            "ts"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "status",
+          "params": [],
+          "exported": true,
+          "lineCount": 24
+        },
+        {
+          "name": "history",
+          "params": [
+            "limit",
+            "status_filter",
+            "q"
+          ],
+          "exported": true,
+          "lineCount": 18
+        },
+        {
+          "name": "review_queue",
+          "params": [],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "stats",
+          "params": [],
+          "exported": true,
+          "lineCount": 39
+        },
+        {
+          "name": "folders",
+          "params": [
+            "q",
+            "limit"
+          ],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "settings",
+          "params": [],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "_row_id",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "undo",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "undo_last",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "correct",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 6
+        },
+        {
+          "name": "accept",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 6
+        },
+        {
+          "name": "reveal",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "_do_reindex",
+          "params": [],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "reindex",
+          "params": [],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "save_settings",
+          "params": [
+            "body"
+          ],
+          "exported": true,
+          "lineCount": 45
+        }
+      ],
+      "classes": [
+        {
+          "name": "BadRequest",
+          "methods": [],
+          "properties": [],
+          "exported": true,
+          "lineCount": 2
+        }
+      ],
+      "imports": [
+        {
+          "source": "ctypes",
+          "specifiers": [
+            "ctypes"
+          ]
+        },
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "threading",
+          "specifiers": [
+            "threading"
+          ]
+        },
+        {
+          "source": "time",
+          "specifiers": [
+            "time"
+          ]
+        },
+        {
+          "source": "collections",
+          "specifiers": [
+            "Counter"
+          ]
+        },
+        {
+          "source": "datetime",
+          "specifiers": [
+            "datetime",
+            "timedelta"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "config",
+            "database"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "CFG",
+            "DATA",
+            "norm"
+          ]
+        }
+      ],
+      "exports": [
+        "daemon_running",
+        "_current_path",
+        "_final_folder",
+        "_row",
+        "_manifest",
+        "_iso",
+        "status",
+        "history",
+        "review_queue",
+        "stats",
+        "folders",
+        "settings",
+        "BadRequest",
+        "_row_id",
+        "undo",
+        "undo_last",
+        "correct",
+        "accept",
+        "reveal",
+        "_do_reindex",
+        "reindex",
+        "save_settings"
+      ],
+      "totalLines": 327,
+      "hasStructuralAnalysis": true
+    },
+    "app/config.py": {
+      "filePath": "app/config.py",
+      "contentHash": "2f789868974ed78bf0e921a33103ec8f15655389d1165205f43b4781d11f6a8f",
+      "functions": [
+        {
+          "name": "reload_if_changed",
+          "params": [],
+          "exported": true,
+          "lineCount": 15
+        },
+        {
+          "name": "save",
+          "params": [
+            "updates"
+          ],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "norm",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "is_hidden",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "stat",
+          "specifiers": [
+            "stat"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        }
+      ],
+      "exports": [
+        "reload_if_changed",
+        "save",
+        "norm",
+        "is_hidden"
+      ],
+      "totalLines": 69,
+      "hasStructuralAnalysis": true
+    },
+    "app/database.py": {
+      "filePath": "app/database.py",
+      "contentHash": "9ce69a3f8db3359bb90fb6215b9c75ec169d3ec0723b96eebf70508424059988",
+      "functions": [
+        {
+          "name": "_run",
+          "params": [
+            "sql",
+            "args",
+            "fetch"
+          ],
+          "exported": true,
+          "lineCount": 11
+        },
+        {
+          "name": "init",
+          "params": [],
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "log",
+          "params": [
+            "filename",
+            "src",
+            "dest",
+            "predicted",
+            "score",
+            "status"
+          ],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "last_moved",
+          "params": [],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "set_status",
+          "params": [
+            "row_id",
+            "status"
+          ],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "set_undone",
+          "params": [
+            "row_id",
+            "restored_path"
+          ],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "set_correction",
+          "params": [
+            "row_id",
+            "folder"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "recent",
+          "params": [
+            "n"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "recently_undone",
+          "params": [
+            "src_path",
+            "seconds"
+          ],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "get",
+          "params": [
+            "row_id"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "mark_corrected",
+          "params": [
+            "row_id",
+            "folder",
+            "dest"
+          ],
+          "exported": true,
+          "lineCount": 5
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "sqlite3",
+          "specifiers": [
+            "sqlite3"
+          ]
+        },
+        {
+          "source": "contextlib",
+          "specifiers": [
+            "closing"
+          ]
+        },
+        {
+          "source": "datetime",
+          "specifiers": [
+            "datetime",
+            "timedelta"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        }
+      ],
+      "exports": [
+        "_run",
+        "init",
+        "log",
+        "last_moved",
+        "set_status",
+        "set_undone",
+        "set_correction",
+        "recent",
+        "recently_undone",
+        "get",
+        "mark_corrected"
+      ],
+      "totalLines": 85,
+      "hasStructuralAnalysis": true
+    },
+    "app/indexer.py": {
+      "filePath": "app/indexer.py",
+      "contentHash": "317d173a2521b367e3c66941c82d2d4751e2ba31db6ef5efa8684ccb87d1bc24",
+      "functions": [
+        {
+          "name": "embed",
+          "params": [
+            "texts"
+          ],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "expand",
+          "params": [
+            "text"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "clean",
+          "params": [
+            "text"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "sample_files",
+          "params": [
+            "folder"
+          ],
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "folder_text",
+          "params": [
+            "folder"
+          ],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "iter_folders",
+          "params": [],
+          "exported": true,
+          "lineCount": 19
+        },
+        {
+          "name": "build",
+          "params": [],
+          "exported": true,
+          "lineCount": 47
+        },
+        {
+          "name": "load_index",
+          "params": [],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "_save",
+          "params": [
+            "mat",
+            "manifest"
+          ],
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "compute_folder_vector",
+          "params": [
+            "folder"
+          ],
+          "exported": true,
+          "lineCount": 18
+        },
+        {
+          "name": "is_indexable_folder",
+          "params": [
+            "folder_path"
+          ],
+          "exported": true,
+          "lineCount": 29
+        },
+        {
+          "name": "add_folder",
+          "params": [
+            "folder_path"
+          ],
+          "exported": true,
+          "lineCount": 49
+        },
+        {
+          "name": "remove_folder",
+          "params": [
+            "folder_path"
+          ],
+          "exported": true,
+          "lineCount": 26
+        },
+        {
+          "name": "update_centroid",
+          "params": [
+            "folder_path",
+            "vec"
+          ],
+          "exported": true,
+          "lineCount": 24
+        },
+        {
+          "name": "update_folder_on_file",
+          "params": [
+            "file_path"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "threading",
+          "specifiers": [
+            "threading"
+          ]
+        },
+        {
+          "source": "numpy",
+          "specifiers": [
+            "np"
+          ]
+        },
+        {
+          "source": "faiss",
+          "specifiers": [
+            "faiss"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "CFG",
+            "DATA",
+            "DOWNLOADS",
+            "is_hidden",
+            "norm",
+            "reload_if_changed"
+          ]
+        }
+      ],
+      "exports": [
+        "embed",
+        "expand",
+        "clean",
+        "sample_files",
+        "folder_text",
+        "iter_folders",
+        "build",
+        "load_index",
+        "_save",
+        "compute_folder_vector",
+        "is_indexable_folder",
+        "add_folder",
+        "remove_folder",
+        "update_centroid",
+        "update_folder_on_file"
+      ],
+      "totalLines": 309,
+      "hasStructuralAnalysis": true
+    },
+    "app/mover.py": {
+      "filePath": "app/mover.py",
+      "contentHash": "45c39ed60f98eb4e4557df095d166698348fc6b589b728c432abd6b375756a36",
+      "functions": [
+        {
+          "name": "unique_path",
+          "params": [
+            "dest_dir",
+            "name"
+          ],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "process",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 45
+        },
+        {
+          "name": "undo_last",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "undo",
+          "params": [
+            "row_id"
+          ],
+          "exported": true,
+          "lineCount": 21
+        },
+        {
+          "name": "correct",
+          "params": [
+            "row_id",
+            "right_folder"
+          ],
+          "exported": true,
+          "lineCount": 34
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "shutil",
+          "specifiers": [
+            "shutil"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "datetime",
+          "specifiers": [
+            "datetime"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "database"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "norm",
+            "reload_if_changed"
+          ]
+        },
+        {
+          "source": "app.indexer",
+          "specifiers": [
+            "CFG",
+            "update_centroid"
+          ]
+        },
+        {
+          "source": "app.router",
+          "specifiers": [
+            "extract_text",
+            "query_vector",
+            "route"
+          ]
+        }
+      ],
+      "exports": [
+        "unique_path",
+        "process",
+        "undo_last",
+        "undo",
+        "correct"
+      ],
+      "totalLines": 156,
+      "hasStructuralAnalysis": true
+    },
+    "app/notifier.py": {
+      "filePath": "app/notifier.py",
+      "contentHash": "59a551cc0dba324b391868abc397ea1a6a22aac26b32b769da59bdae8bfc3627",
+      "functions": [
+        {
+          "name": "enabled",
+          "params": [],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "register",
+          "params": [],
+          "exported": true,
+          "lineCount": 17
+        },
+        {
+          "name": "link",
+          "params": [
+            "action",
+            "row_id"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "toast_xml",
+          "params": [
+            "title",
+            "*lines",
+            "actions",
+            "launch"
+          ],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "show",
+          "params": [
+            "title",
+            "*lines",
+            "actions",
+            "launch"
+          ],
+          "exported": true,
+          "lineCount": 15
+        },
+        {
+          "name": "_name",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 2
+        },
+        {
+          "name": "notify",
+          "params": [
+            "result"
+          ],
+          "exported": true,
+          "lineCount": 35
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "base64",
+          "specifiers": [
+            "base64"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "subprocess",
+          "specifiers": [
+            "subprocess"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "xml.sax.saxutils",
+          "specifiers": [
+            "escape",
+            "quoteattr"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "BASE",
+            "CFG"
+          ]
+        }
+      ],
+      "exports": [
+        "enabled",
+        "register",
+        "link",
+        "toast_xml",
+        "show",
+        "_name",
+        "notify"
+      ],
+      "totalLines": 131,
+      "hasStructuralAnalysis": true
+    },
+    "app/router.py": {
+      "filePath": "app/router.py",
+      "contentHash": "4da504f46293329a0d41b543404185bc9f3732eba84b2f8a5e9d72942e91eb73",
+      "functions": [
+        {
+          "name": "reload",
+          "params": [],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "_index_mtime",
+          "params": [],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "_ensure_loaded",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "extract_text",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 25
+        },
+        {
+          "name": "query_vector",
+          "params": [
+            "name",
+            "content"
+          ],
+          "exported": true,
+          "lineCount": 8
+        },
+        {
+          "name": "apply_boosts",
+          "params": [
+            "scores",
+            "text"
+          ],
+          "exported": true,
+          "lineCount": 8
+        },
+        {
+          "name": "route",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 28
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "re",
+          "specifiers": [
+            "re"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "numpy",
+          "specifiers": [
+            "np"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "DATA"
+          ]
+        },
+        {
+          "source": "app.indexer",
+          "specifiers": [
+            "CFG",
+            "clean",
+            "embed",
+            "load_index",
+            "expand"
+          ]
+        }
+      ],
+      "exports": [
+        "reload",
+        "_index_mtime",
+        "_ensure_loaded",
+        "extract_text",
+        "query_vector",
+        "apply_boosts",
+        "route"
+      ],
+      "totalLines": 118,
+      "hasStructuralAnalysis": true
+    },
+    "app/run.py": {
+      "filePath": "app/run.py",
+      "contentHash": "76b5905410fdf2c9d7bde783f012af0e0c6b3917a75447ea81e19dd3d4d80c3d",
+      "functions": [
+        {
+          "name": "single_instance",
+          "params": [],
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "log_to_file_if_headless",
+          "params": [],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "reindex_loop",
+          "params": [],
+          "exported": true,
+          "lineCount": 11
+        }
+      ],
+      "classes": [
+        {
+          "name": "_Timestamped",
+          "methods": [
+            "__init__",
+            "write",
+            "__getattr__"
+          ],
+          "properties": [],
+          "exported": true,
+          "lineCount": 15
+        }
+      ],
+      "imports": [
+        {
+          "source": "ctypes",
+          "specifiers": [
+            "ctypes"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "queue",
+          "specifiers": [
+            "queue"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "threading",
+          "specifiers": [
+            "threading"
+          ]
+        },
+        {
+          "source": "time",
+          "specifiers": [
+            "time"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "DATA",
+            "DOWNLOADS"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "indexer",
+            "mover",
+            "notifier",
+            "watcher"
+          ]
+        }
+      ],
+      "exports": [
+        "single_instance",
+        "_Timestamped",
+        "log_to_file_if_headless",
+        "reindex_loop"
+      ],
+      "totalLines": 107,
+      "hasStructuralAnalysis": true
+    },
+    "app/watcher.py": {
+      "filePath": "app/watcher.py",
+      "contentHash": "2560a5c6a8312cf825e2d1f9093f0edd805e7c479a204dd25c772f6e555400b1",
+      "functions": [
+        {
+          "name": "is_candidate",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "is_unlocked",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "wait_until_stable",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 22
+        },
+        {
+          "name": "_worker",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "_submit",
+          "params": [
+            "path"
+          ],
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "_roots_worker",
+          "params": [],
+          "exported": true,
+          "lineCount": 32
+        },
+        {
+          "name": "start",
+          "params": [
+            "watch_roots"
+          ],
+          "exported": true,
+          "lineCount": 25
+        },
+        {
+          "name": "use_utf8_stdout",
+          "params": [],
+          "exported": true,
+          "lineCount": 5
+        },
+        {
+          "name": "report",
+          "params": [
+            "result"
+          ],
+          "exported": true,
+          "lineCount": 22
+        }
+      ],
+      "classes": [
+        {
+          "name": "DownloadHandler",
+          "methods": [
+            "on_created",
+            "on_moved"
+          ],
+          "properties": [],
+          "exported": true,
+          "lineCount": 8
+        },
+        {
+          "name": "RootsHandler",
+          "methods": [
+            "_is_relevant",
+            "on_created",
+            "on_deleted",
+            "on_moved"
+          ],
+          "properties": [],
+          "exported": true,
+          "lineCount": 41
+        }
+      ],
+      "imports": [
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "queue",
+          "specifiers": [
+            "queue"
+          ]
+        },
+        {
+          "source": "threading",
+          "specifiers": [
+            "threading"
+          ]
+        },
+        {
+          "source": "time",
+          "specifiers": [
+            "time"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "watchdog.events",
+          "specifiers": [
+            "FileSystemEventHandler"
+          ]
+        },
+        {
+          "source": "watchdog.observers",
+          "specifiers": [
+            "Observer"
+          ]
+        },
+        {
+          "source": "app.config",
+          "specifiers": [
+            "CFG",
+            "DOWNLOADS",
+            "is_hidden"
+          ]
+        }
+      ],
+      "exports": [
+        "is_candidate",
+        "is_unlocked",
+        "wait_until_stable",
+        "_worker",
+        "_submit",
+        "DownloadHandler",
+        "_roots_worker",
+        "RootsHandler",
+        "start",
+        "use_utf8_stdout",
+        "report"
+      ],
+      "totalLines": 248,
+      "hasStructuralAnalysis": true
+    },
+    "config.example.json": {
+      "filePath": "config.example.json",
+      "contentHash": "8d7f27c5278535afc080a474e2ece582dcfccac1af4a9ff3695785831d64b877",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 42,
+      "hasStructuralAnalysis": false
+    },
+    "launch_ui.py": {
+      "filePath": "launch_ui.py",
+      "contentHash": "e0606940ae74d4dd5a8cc362e27a9676a0ce8e2c86b12d9ee8c8fefab1716541",
+      "functions": [
+        {
+          "name": "start_server",
+          "params": [],
+          "exported": true,
+          "lineCount": 15
+        },
+        {
+          "name": "main",
+          "params": [],
+          "exported": true,
+          "lineCount": 11
+        }
+      ],
+      "classes": [
+        {
+          "name": "OrganizerUIHandler",
+          "methods": [
+            "__init__",
+            "log_message",
+            "end_headers",
+            "_send_json",
+            "_host_ok",
+            "_run",
+            "do_GET",
+            "do_POST"
+          ],
+          "properties": [],
+          "exported": true,
+          "lineCount": 86
+        }
+      ],
+      "imports": [
+        {
+          "source": "http.server",
+          "specifiers": [
+            "http.server"
+          ]
+        },
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "threading",
+          "specifiers": [
+            "threading"
+          ]
+        },
+        {
+          "source": "time",
+          "specifiers": [
+            "time"
+          ]
+        },
+        {
+          "source": "traceback",
+          "specifiers": [
+            "traceback"
+          ]
+        },
+        {
+          "source": "webbrowser",
+          "specifiers": [
+            "webbrowser"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "urllib.parse",
+          "specifiers": [
+            "parse_qs",
+            "urlsplit"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "api"
+          ]
+        }
+      ],
+      "exports": [
+        "OrganizerUIHandler",
+        "start_server",
+        "main"
+      ],
+      "totalLines": 177,
+      "hasStructuralAnalysis": true
+    },
+    "notebooks/01_indexing_evaluation.ipynb": {
+      "filePath": "notebooks/01_indexing_evaluation.ipynb",
+      "contentHash": "7aec276429c0102593e9d7e87c80b53ba7b298fafb494a05c323079797d3b22d",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 186,
+      "hasStructuralAnalysis": false
+    },
+    "notebooks/02_routing_benchmarks.ipynb": {
+      "filePath": "notebooks/02_routing_benchmarks.ipynb",
+      "contentHash": "9c72fe4ff3167ac716968ad520ff49474af3d9a344434fca03a032262fa228f5",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 181,
+      "hasStructuralAnalysis": false
+    },
+    "notebooks/test_query.py": {
+      "filePath": "notebooks/test_query.py",
+      "contentHash": "b7c4d36932ea8901dacd08f1259330bb5249cc56ea9a85576e85e17bea8f9a68",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app.indexer",
+          "specifiers": [
+            "load_index"
+          ]
+        },
+        {
+          "source": "app.router",
+          "specifiers": [
+            "extract_text",
+            "query_vector",
+            "route"
+          ]
+        }
+      ],
+      "exports": [],
+      "totalLines": 26,
+      "hasStructuralAnalysis": true
+    },
+    "requirements.txt": {
+      "filePath": "requirements.txt",
+      "contentHash": "9219e5ea5530c9ee03a53dd35cdff0d403a4cbd25d63bbee323befe09cace4b1",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 7,
+      "hasStructuralAnalysis": false
+    },
+    "scripts/benchmark_routing.py": {
+      "filePath": "scripts/benchmark_routing.py",
+      "contentHash": "25f1e762a2e9247a3686176c28b3696e04a1b6e9e87890580047257749b0a4ac",
+      "functions": [
+        {
+          "name": "run_benchmarks",
+          "params": [],
+          "exported": true,
+          "lineCount": 124
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "tempfile",
+          "specifiers": [
+            "tempfile"
+          ]
+        },
+        {
+          "source": "time",
+          "specifiers": [
+            "time"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "numpy",
+          "specifiers": [
+            "np"
+          ]
+        },
+        {
+          "source": "app.indexer",
+          "specifiers": [
+            "load_index"
+          ]
+        },
+        {
+          "source": "app.router",
+          "specifiers": [
+            "route",
+            "extract_text",
+            "query_vector",
+            "embed",
+            "CFG"
+          ]
+        }
+      ],
+      "exports": [
+        "run_benchmarks"
+      ],
+      "totalLines": 211,
+      "hasStructuralAnalysis": true
+    },
+    "scripts/install_autostart.ps1": {
+      "filePath": "scripts/install_autostart.ps1",
+      "contentHash": "d97e95ac3b98784ac9bc114774ee757315e35c2ee7ea2a8f1f2116f94d3618c4",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 31,
+      "hasStructuralAnalysis": false
+    },
+    "scripts/uninstall_autostart.ps1": {
+      "filePath": "scripts/uninstall_autostart.ps1",
+      "contentHash": "1d84ba61a76f689ddfe5de14e0eb35a83b0c79f2fe05b88fd146720973b02baf",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 8,
+      "hasStructuralAnalysis": false
+    },
+    "tests/test_fixes.py": {
+      "filePath": "tests/test_fixes.py",
+      "contentHash": "d7c91b1afb117f2f4e1ba3b9690c924c9ed3f3fbd9ac8e87a234dd3401439340",
+      "functions": [
+        {
+          "name": "check",
+          "params": [
+            "name",
+            "cond",
+            "detail"
+          ],
+          "exported": true,
+          "lineCount": 4
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "shutil",
+          "specifiers": [
+            "shutil"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "tempfile",
+          "specifiers": [
+            "tempfile"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "config",
+            "indexer"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "database",
+            "mover",
+            "router",
+            "watcher"
+          ]
+        },
+        {
+          "source": "xml.dom",
+          "specifiers": [
+            "minidom"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "actions",
+            "notifier"
+          ]
+        }
+      ],
+      "exports": [
+        "check"
+      ],
+      "totalLines": 170,
+      "hasStructuralAnalysis": true
+    },
+    "tests/test_phase5.py": {
+      "filePath": "tests/test_phase5.py",
+      "contentHash": "6fb7cd79265e07e63f511e4ae136215594a0f99cda5d1bb4202c73a53904c6c1",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "json",
+          "specifiers": [
+            "json"
+          ]
+        },
+        {
+          "source": "os",
+          "specifiers": [
+            "os"
+          ]
+        },
+        {
+          "source": "shutil",
+          "specifiers": [
+            "shutil"
+          ]
+        },
+        {
+          "source": "sys",
+          "specifiers": [
+            "sys"
+          ]
+        },
+        {
+          "source": "tempfile",
+          "specifiers": [
+            "tempfile"
+          ]
+        },
+        {
+          "source": "pathlib",
+          "specifiers": [
+            "Path"
+          ]
+        },
+        {
+          "source": "numpy",
+          "specifiers": [
+            "np"
+          ]
+        },
+        {
+          "source": "app",
+          "specifiers": [
+            "config",
+            "indexer",
+            "router"
+          ]
+        }
+      ],
+      "exports": [],
+      "totalLines": 94,
+      "hasStructuralAnalysis": true
+    },
+    "ui/app.js": {
+      "filePath": "ui/app.js",
+      "contentHash": "7792f3b36d83b22537511c29fc9f199dc7fc571e0fac1b98138660f4258780d6",
+      "functions": [
+        {
+          "name": "toggleComparisonView",
+          "params": [
+            "view"
+          ],
+          "exported": false,
+          "lineCount": 18
+        },
+        {
+          "name": "loadSimulatorPreset",
+          "params": [
+            "index"
+          ],
+          "exported": false,
+          "lineCount": 17
+        },
+        {
+          "name": "updateSimSlider",
+          "params": [
+            "type",
+            "val"
+          ],
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "runSimulation",
+          "params": [],
+          "exported": false,
+          "lineCount": 111
+        },
+        {
+          "name": "undoSimulatedMove",
+          "params": [],
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "promptSimCorrect",
+          "params": [],
+          "exported": false,
+          "lineCount": 8
+        },
+        {
+          "name": "switchGuideTab",
+          "params": [
+            "tabId",
+            "btn"
+          ],
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "updateConfigSlider",
+          "params": [
+            "type",
+            "val"
+          ],
+          "exported": false,
+          "lineCount": 8
+        },
+        {
+          "name": "generateConfigJson",
+          "params": [],
+          "exported": false,
+          "lineCount": 29
+        },
+        {
+          "name": "simulateUndo",
+          "params": [
+            "btn"
+          ],
+          "exported": false,
+          "lineCount": 6
+        },
+        {
+          "name": "copySnippet",
+          "params": [
+            "text",
+            "buttonElementOrId"
+          ],
+          "exported": false,
+          "lineCount": 16
+        },
+        {
+          "name": "showToast",
+          "params": [
+            "message"
+          ],
+          "exported": false,
+          "lineCount": 19
+        },
+        {
+          "name": "checkBackendStatus",
+          "params": [],
+          "exported": false,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 363,
+      "hasStructuralAnalysis": true
+    },
+    "ui/dashboard.css": {
+      "filePath": "ui/dashboard.css",
+      "contentHash": "be6772d2afe7b1a3170c9e46ace4e86668f13bfe8ca4eab2f51f2526e54ee1c2",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 1486,
+      "hasStructuralAnalysis": false
+    },
+    "ui/dashboard.html": {
+      "filePath": "ui/dashboard.html",
+      "contentHash": "36b284c9de308056e4640a93a5694e6041a83ad206ce21c2b4d3dda57b946b3b",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 259,
+      "hasStructuralAnalysis": false
+    },
+    "ui/dashboard.js": {
+      "filePath": "ui/dashboard.js",
+      "contentHash": "12e3fc95f7e9665de50b7e27fb1dfc4fca8c04033c37cc9e4492a987f73bbec8",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 869,
+      "hasStructuralAnalysis": true
+    },
+    "ui/index.html": {
+      "filePath": "ui/index.html",
+      "contentHash": "957275d18c400aba76a20b25318a61f654d66345d1998f4deee83b5cd009435a",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 698,
+      "hasStructuralAnalysis": false
+    },
+    "ui/styles.css": {
+      "filePath": "ui/styles.css",
+      "contentHash": "46e6c801274b8038e9522ebac5ab10dec8b865631571965f0d2739b2d467301a",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 1335,
+      "hasStructuralAnalysis": false
+    }
+  }
+}

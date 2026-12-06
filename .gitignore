@@ -12,3 +12,5 @@ data/folder_manifest.json
 data/*.tmp
 data/*.log*
 config.json
+# local backups
+*.bak*

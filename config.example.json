@@ -1,0 +1,41 @@
+{
+  "roots": [
+    "~/Documents",
+    "~/Desktop"
+  ],
+  "downloads_dir": "~/Downloads",
+  "ignore_dirs": [
+    "AppData", "Program Files", "Program Files (x86)", "Windows",
+    "$RECYCLE.BIN", "System Volume Information",
+    "node_modules", "venv", ".venv", "__pycache__", "site-packages", ".git"
+  ],
+  "max_files_per_folder": 20,
+  "name_weight": 0.3,
+  "context_depth": 2,
+  "model_name": "all-MiniLM-L6-v2",
+  "aliases": {
+    "ml": "machine learning",
+    "pyq": "previous year question paper exam"
+  },
+  "temp_extensions": [
+    ".crdownload", ".part", ".tmp", ".download", ".partial", ".opdownload"
+  ],
+  "poll_interval": 0.25,
+  "stable_checks": 2,
+  "max_wait_seconds": 600,
+  "confidence_threshold": 0.50,
+  "pdf_chars": 1500,
+  "filename_weight": 0.7,
+  "descend_margin": 0.05,
+  "tie_margin": 0.02,
+  "keyword_boosts": [
+    {
+      "query_terms": ["pyq", "previous year", "question paper"],
+      "folder_terms": ["pyqs", "previous"],
+      "bonus": 0.15
+    }
+  ],
+  "reindex_hours": 24,
+  "dry_run": true,
+  "notifications": true
+}

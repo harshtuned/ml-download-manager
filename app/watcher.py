@@ -85,11 +85,107 @@ class DownloadHandler(FileSystemEventHandler):
         if not event.is_directory:
             _submit(event.dest_path)
 
-def start():
+_roots_queue = queue.Queue()
+_roots_worker_started = False
+
+def _roots_worker():
+    """Background worker that continuously syncs folder additions/moves in indexed roots."""
+    pending_folders = set()
+    last_flush = time.time()
+
+    while True:
+        try:
+            item = _roots_queue.get(timeout=1.0)
+            action, path_str = item
+            from app import indexer
+            if action == "add_folder":
+                indexer.add_folder(path_str)
+            elif action == "remove_folder":
+                indexer.remove_folder(path_str)
+            elif action == "file_added":
+                p = Path(path_str)
+                pending_folders.add(str(p.parent))
+        except queue.Empty:
+            pass
+        except Exception as e:
+            print(f"Roots watcher update error: {e}")
+
+        # Flush batched file additions to avoid re-embedding on every single file
+        if pending_folders and (time.time() - last_flush >= 2.0 or _roots_queue.empty()):
+            from app import indexer
+            for f in list(pending_folders):
+                try:
+                    indexer.add_folder(f)
+                except Exception as e:
+                    print(f"Error syncing folder '{f}': {e}")
+            pending_folders.clear()
+            last_flush = time.time()
+
+class RootsHandler(FileSystemEventHandler):
+    """Watches destination root folders to detect new folders and file movements in real time."""
+    def _is_relevant(self, path):
+        p = Path(path)
+        inbox = {norm(DOWNLOADS), norm(CFG.get("downloads_dir", ""))}
+        try:
+            resolved = p.resolve()
+            if norm(resolved) in inbox or any(norm(parent) in inbox for parent in resolved.parents):
+                return False
+        except Exception:
+            return False
+
+        ignore = {d.lower() for d in CFG.get("ignore_dirs", [])}
+        if any(part.lower() in ignore or part.startswith((".", "~$")) for part in p.parts):
+            return False
+        return True
+
+    def on_created(self, event):
+        if not self._is_relevant(event.src_path):
+            return
+        if event.is_directory:
+            _roots_queue.put(("add_folder", str(event.src_path)))
+        else:
+            if Path(event.src_path).suffix.lower() not in TEMP_EXT:
+                _roots_queue.put(("file_added", str(event.src_path)))
+
+    def on_deleted(self, event):
+        if not self._is_relevant(event.src_path):
+            return
+        if event.is_directory:
+            _roots_queue.put(("remove_folder", str(event.src_path)))
+
+    def on_moved(self, event):
+        if event.is_directory:
+            if self._is_relevant(event.src_path):
+                _roots_queue.put(("remove_folder", str(event.src_path)))
+            if self._is_relevant(event.dest_path):
+                _roots_queue.put(("add_folder", str(event.dest_path)))
+        else:
+            if self._is_relevant(event.dest_path) and Path(event.dest_path).suffix.lower() not in TEMP_EXT:
+                _roots_queue.put(("file_added", str(event.dest_path)))
+
+def start(watch_roots=True):
     if not DOWNLOADS.is_dir():
         raise FileNotFoundError(f"downloads_dir does not exist: {DOWNLOADS}")
+
+    global _roots_worker_started
+    if watch_roots and not _roots_worker_started:
+        threading.Thread(target=_roots_worker, daemon=True).start()
+        _roots_worker_started = True
+
     observer = Observer()
     observer.schedule(DownloadHandler(), str(DOWNLOADS), recursive=False)
+
+    if watch_roots:
+        roots_handler = RootsHandler()
+        for root_str in CFG.get("roots", []):
+            try:
+                root_path = Path(root_str).expanduser().resolve()
+                if root_path.is_dir() and norm(root_path) != norm(DOWNLOADS):
+                    observer.schedule(roots_handler, str(root_path), recursive=True)
+                    print(f"👀 Watching roots for updates: {root_path}")
+            except Exception as e:
+                print(f"Notice: could not watch root '{root_str}': {e}")
+
     observer.start()
     return observer
 

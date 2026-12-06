@@ -146,7 +146,8 @@ notifier.notify({"status": "moved", "id": 3, "file": "x.pdf",
                  "folder": r"A:\GATE27\FLAT\PYQs"})
 check("moved notification names the destination folder",
       shown and shown[0][0][1:] == ("→ PYQs", r"A:\GATE27\FLAT\PYQs")
-      and [b for b, _ in shown[0][1]["actions"]] == ["Undo", "Wrong folder"], shown)
+      and [b for b, _ in shown[0][1]["actions"]] == ["Open folder", "Open", "Undo", "Wrong folder"], shown)
+check("button link open_folder parses", actions.parse("mldo:open_folder?id=7") == ("open_folder", 7))
 check("button link parses", actions.parse("mldo:undo?id=7") == ("undo", 7))
 check("button link with trailing slash parses", actions.parse("mldo:undo?id=7/") == ("undo", 7))
 for bad in ["mldo:rm?id=1", "http:undo?id=1", "mldo:undo?id=1;2", "mldo:undo",

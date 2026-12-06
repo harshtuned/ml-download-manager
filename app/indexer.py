@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import CFG, DATA, DOWNLOADS, is_hidden, norm
+from app.config import CFG, DATA, DOWNLOADS, is_hidden, norm, reload_if_changed
 
 # Loaded on first use: importing torch + the model takes seconds, and undo,
 # list and the notification buttons never need it.
@@ -67,6 +67,7 @@ def iter_folders():
             yield Path(dirpath), root
 
 def build():
+    reload_if_changed()     # roots may have been edited in the dashboard
     folders, name_texts, file_texts, spans = [], [], [], []
     # As written and as resolved, in case downloads_dir is a junction/redirect.
     inbox = {norm(DOWNLOADS), norm(CFG["downloads_dir"])}
@@ -139,13 +140,148 @@ def _save(mat, manifest):
     os.replace(tmp_m, DATA / "folder_manifest.json")
     os.replace(tmp_i, DATA / "index.faiss")
 
+def compute_folder_vector(folder):
+    """Compute semantic centroid vector for a single folder."""
+    folder = Path(folder)
+    try:
+        files = sample_files(folder)
+    except (PermissionError, OSError):
+        files = []
+    name_txt = folder_text(folder)
+    name_vec = embed([name_txt])[0]
+    if files:
+        file_texts = [clean(f.stem) for f in files]
+        file_vecs = embed(file_texts)
+        w = CFG.get("name_weight", 0.3)
+        c = w * name_vec + (1 - w) * file_vecs.mean(axis=0)
+    else:
+        c = name_vec
+    c = c / np.linalg.norm(c)
+    return c, len(files)
+
+def is_indexable_folder(folder_path):
+    """Verify if a path is eligible to be indexed as a destination folder."""
+    p = Path(folder_path).resolve()
+    if not p.is_dir() or is_hidden(p):
+        return False
+    inbox = {norm(DOWNLOADS), norm(CFG.get("downloads_dir", ""))}
+    if norm(p) in inbox:
+        return False
+
+    # Check if folder is within one of the configured roots
+    matched_root = None
+    for r in CFG.get("roots", []):
+        try:
+            rp = Path(r).expanduser().resolve()
+            if p == rp or rp in p.parents:
+                matched_root = rp
+                break
+        except Exception:
+            continue
+
+    ignore = {d.lower() for d in CFG.get("ignore_dirs", [])}
+    if matched_root is not None:
+        rel = p.relative_to(matched_root)
+        if any(part.lower() in ignore or part.startswith(".") for part in rel.parts):
+            return False
+    else:
+        if any(part.lower() in ignore or part.startswith(".") for part in p.parts):
+            return False
+    return True
+
+def add_folder(folder_path):
+    """Dynamically register or refresh a single folder in the vector index."""
+    reload_if_changed()
+    p = Path(folder_path).resolve()
+    if not is_indexable_folder(p):
+        return False
+    
+    key = norm(p)
+    try:
+        index, manifest = load_index()
+    except FileNotFoundError:
+        build()
+        return True
+
+    existing = next((m for m in manifest if norm(m["path"]) == key), None)
+    c, n_files = compute_folder_vector(p)
+
+    mat = index.reconstruct_n(0, index.ntotal)
+    if existing is not None:
+        mat[existing["id"]] = c
+        existing["n_files"] = n_files
+    else:
+        parent = None
+        for root in CFG.get("roots", []):
+            try:
+                r = Path(root).expanduser().resolve()
+                if p == r:
+                    parent = None
+                    break
+                elif r in p.parents:
+                    parent = str(p.parent)
+                    break
+            except Exception:
+                continue
+        if parent is None and p.parent != p and p.parent.exists():
+            parent = str(p.parent)
+
+        new_id = len(manifest)
+        manifest.append({
+            "id": new_id,
+            "path": str(p),
+            "parent": parent,
+            "n_files": n_files,
+        })
+        mat = np.vstack([mat, c.reshape(1, -1)]) if mat.shape[0] > 0 else c.reshape(1, -1)
+
+    _save(mat.astype("float32"), manifest)
+    print(f"Index updated: synced folder '{p}'")
+    return True
+
+def remove_folder(folder_path):
+    """Remove a deleted folder from the manifest and index."""
+    key = norm(folder_path)
+    try:
+        index, manifest = load_index()
+    except Exception:
+        return False
+
+    idx_to_remove = None
+    for i, m in enumerate(manifest):
+        if norm(m["path"]) == key:
+            idx_to_remove = i
+            break
+
+    if idx_to_remove is None:
+        return False
+
+    mat = index.reconstruct_n(0, index.ntotal)
+    mat = np.delete(mat, idx_to_remove, axis=0)
+    manifest.pop(idx_to_remove)
+    for i, m in enumerate(manifest):
+        m["id"] = i
+
+    _save(mat.astype("float32"), manifest)
+    print(f"Index updated: removed folder '{folder_path}'")
+    return True
+
 def update_centroid(folder_path, vec):
-    """Nudge one folder's centroid toward a correction vector."""
-    index, manifest = load_index()
+    """Nudge one folder's centroid toward a correction vector. If new, registers it."""
+    try:
+        index, manifest = load_index()
+    except FileNotFoundError:
+        build()
+        index, manifest = load_index()
+
     key = norm(folder_path)
     row = next((m for m in manifest if norm(m["path"]) == key), None)
     if row is None:
-        return False
+        p = Path(folder_path).resolve()
+        if not p.is_dir():
+            return False
+        return add_folder(p)
+
     mat = index.reconstruct_n(0, index.ntotal)
     n = max(1, min(row["n_files"], CFG.get("max_files_per_folder", 20)))
     a = 1.0 / (n + 1)
@@ -154,6 +290,20 @@ def update_centroid(folder_path, vec):
     row["n_files"] += 1
     _save(mat.astype("float32"), manifest)
     return True
+
+def update_folder_on_file(file_path):
+    """Nudge a folder's centroid when a new file appears inside it."""
+    p = Path(file_path)
+    folder = p.parent
+    if not is_indexable_folder(folder):
+        return False
+    if is_hidden(p) or not p.is_file():
+        return False
+    stem_txt = clean(p.stem)
+    if not stem_txt:
+        return False
+    vec = embed([stem_txt])[0]
+    return update_centroid(folder, vec)
 
 if __name__ == "__main__":
     build()

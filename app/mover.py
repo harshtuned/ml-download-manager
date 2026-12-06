@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import database
-from app.config import norm
+from app.config import norm, reload_if_changed
 from app.indexer import CFG, update_centroid
 from app.router import extract_text, query_vector, route
 
@@ -38,6 +38,8 @@ def process(path):
     # shutil.move, whose cross-drive fallback is copytree + rmtree.
     if not src.is_file():
         return None
+
+    reload_if_changed()     # threshold / dry run may have been changed in the dashboard
 
     if database.recently_undone(str(src)):
         return {"status": "ignored_after_undo", "file": src.name}

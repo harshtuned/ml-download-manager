@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import database, notifier
 
-ACTIONS = {"open", "undo", "accept", "correct"}
+ACTIONS = {"open", "open_folder", "reveal", "undo", "accept", "correct"}
 
 def parse(target):
     """'mldo:undo?id=42' -> ('undo', 42). Raises ValueError on anything else:
@@ -41,12 +41,26 @@ def pick_folder(title, start):
     finally:
         root.destroy()
 
-def reveal(path):
+def open_item(path):
+    """Directly open the file with its default system app; falls back to revealing in Explorer."""
     p = Path(path)
-    if p.exists():
+    if p.is_file():
+        try:
+            os.startfile(str(p))
+            return
+        except Exception:
+            pass
+    reveal(path)
+
+def reveal(path):
+    """Open File Explorer at the folder where the file is currently, highlighting it."""
+    p = Path(path)
+    if p.is_file():
         subprocess.Popen(f'explorer /select,"{p}"')
+    elif p.is_dir():
+        os.startfile(str(p))
     elif p.parent.is_dir():
-        os.startfile(p.parent)
+        os.startfile(str(p.parent))
 
 def run(target):
     action, row_id = parse(target)
@@ -60,6 +74,10 @@ def run(target):
         current = row["src_path"]
 
     if action == "open":
+        open_item(current)
+        return
+
+    if action in ("open_folder", "reveal"):
         reveal(current)
         return
 

@@ -1,0 +1,4849 @@
+{
+  "version": "1.0.0",
+  "project": {
+    "name": "ml-download-organizer",
+    "languages": [
+      "css",
+      "html",
+      "ipynb",
+      "javascript",
+      "json",
+      "markdown",
+      "powershell",
+      "python"
+    ],
+    "frameworks": [],
+    "description": "Background daemon that watches the downloads folder, embeds document text with sentence-transformers (all-MiniLM-L6-v2), routes each file to the closest folder via FAISS centroid search, logs moves to a SQLite audit DB, and offers Windows toast notifications plus a web dashboard with active-learning feedback.",
+    "analyzedAt": "2026-11-23T14:35:51.510Z",
+    "gitCommitHash": "0b44aac412907c3973f30e0745368df439904abf"
+  },
+  "nodes": [
+    {
+      "id": "file:app/api.py",
+      "type": "file",
+      "name": "api.py",
+      "filePath": "app/api.py",
+      "summary": "Dashboard backend layer exposing plain functions that return JSON-serialisable dicts for status, history, review queue, stats, folders, settings, and actions like undo, correct, accept, reveal, and background re-index. Heavy ML modules are lazily imported so launch_ui.py stays a thin HTTP layer.",
+      "tags": [
+        "api-handler",
+        "service",
+        "dashboard",
+        "lazy-import",
+        "active-learning"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Defers imports of mover/indexer inside action functions so the dashboard starts without loading faiss or sentence-transformers."
+    },
+    {
+      "id": "file:app/config.py",
+      "type": "file",
+      "name": "config.py",
+      "filePath": "app/config.py",
+      "summary": "Central configuration module that anchors paths to the project root, loads config.json into CFG, hot-reloads it on mtime change, persists updates, and provides path normalisation and hidden-file helpers.",
+      "tags": [
+        "config",
+        "utility",
+        "singleton",
+        "path-handling",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/notifier.py",
+      "type": "file",
+      "name": "notifier.py",
+      "filePath": "app/notifier.py",
+      "summary": "Windows toast notification helper that registers an AUMID and shows WinRT toasts via PowerShell, with action buttons using mldo: protocol links handled by app/actions.py.",
+      "tags": [
+        "notification",
+        "windows",
+        "service",
+        "powershell-interop",
+        "ui",
+        "tested"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Builds toast XML in Python and passes an encoded PowerShell script to invoke WinRT bindings without extra packages."
+    },
+    {
+      "id": "file:app/run.py",
+      "type": "file",
+      "name": "run.py",
+      "filePath": "app/run.py",
+      "summary": "Daemon entry point that enforces a single instance, timestamps logs when headless, waits for the downloads drive, builds the index on first run, starts a periodic re-index thread, and processes files from the watcher queue through mover and notifier.",
+      "tags": [
+        "entry-point",
+        "daemon",
+        "orchestration",
+        "background-thread",
+        "logging"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/watcher.py",
+      "type": "file",
+      "name": "watcher.py",
+      "filePath": "app/watcher.py",
+      "summary": "Filesystem watcher built on watchdog that queues stable, unlocked new downloads for routing and incrementally syncs folder additions, deletions, and moves in indexed roots into the FAISS index. Also prints console reports of routing results.",
+      "tags": [
+        "event-handler",
+        "file-watcher",
+        "service",
+        "concurrency",
+        "incremental-index",
+        "tested"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Uses per-path worker threads plus a batched roots queue to debounce re-embedding when many files arrive at once."
+    },
+    {
+      "id": "function:app/api.py:daemon_running",
+      "type": "function",
+      "name": "daemon_running",
+      "filePath": "app/api.py",
+      "lineRange": [
+        35,
+        47
+      ],
+      "summary": "Checks whether the organizer daemon process is running, used to report status on the dashboard.",
+      "tags": [
+        "status",
+        "process-check",
+        "windows"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:_row",
+      "type": "function",
+      "name": "_row",
+      "filePath": "app/api.py",
+      "lineRange": [
+        62,
+        73
+      ],
+      "summary": "Converts an audit-DB row into a dashboard-friendly dict with current path and final folder.",
+      "tags": [
+        "serialization",
+        "data-mapping",
+        "database"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:_manifest",
+      "type": "function",
+      "name": "_manifest",
+      "filePath": "app/api.py",
+      "lineRange": [
+        77,
+        88
+      ],
+      "summary": "Loads the folder manifest JSON describing indexed folders, tolerating a missing file.",
+      "tags": [
+        "data-loading",
+        "manifest",
+        "index"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:status",
+      "type": "function",
+      "name": "status",
+      "filePath": "app/api.py",
+      "lineRange": [
+        97,
+        120
+      ],
+      "summary": "Returns daemon, index, dry-run and re-index status for the dashboard header.",
+      "tags": [
+        "api-handler",
+        "status",
+        "dashboard"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:history",
+      "type": "function",
+      "name": "history",
+      "filePath": "app/api.py",
+      "lineRange": [
+        122,
+        139
+      ],
+      "summary": "Returns recent move history from the audit DB filtered by status and search query.",
+      "tags": [
+        "api-handler",
+        "history",
+        "query"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:review_queue",
+      "type": "function",
+      "name": "review_queue",
+      "filePath": "app/api.py",
+      "lineRange": [
+        141,
+        153
+      ],
+      "summary": "Returns low-confidence or skipped items awaiting user review for active-learning feedback.",
+      "tags": [
+        "api-handler",
+        "active-learning",
+        "review"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:stats",
+      "type": "function",
+      "name": "stats",
+      "filePath": "app/api.py",
+      "lineRange": [
+        155,
+        193
+      ],
+      "summary": "Aggregates routing statistics such as counts by status, top folders, and recent activity.",
+      "tags": [
+        "api-handler",
+        "analytics",
+        "aggregation"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/api.py:folders",
+      "type": "function",
+      "name": "folders",
+      "filePath": "app/api.py",
+      "lineRange": [
+        195,
+        206
+      ],
+      "summary": "Lists indexed folders from the manifest with optional search filtering and a limit.",
+      "tags": [
+        "api-handler",
+        "folders",
+        "search"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:settings",
+      "type": "function",
+      "name": "settings",
+      "filePath": "app/api.py",
+      "lineRange": [
+        208,
+        212
+      ],
+      "summary": "Returns the current editable configuration for the dashboard settings panel.",
+      "tags": [
+        "api-handler",
+        "settings",
+        "config"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:undo",
+      "type": "function",
+      "name": "undo",
+      "filePath": "app/api.py",
+      "lineRange": [
+        227,
+        229
+      ],
+      "summary": "Undoes a specific logged move by row id via mover.undo.",
+      "tags": [
+        "api-handler",
+        "undo",
+        "action"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:undo_last",
+      "type": "function",
+      "name": "undo_last",
+      "filePath": "app/api.py",
+      "lineRange": [
+        231,
+        233
+      ],
+      "summary": "Undoes the most recent move via mover.undo_last, returning an error if none exists.",
+      "tags": [
+        "api-handler",
+        "undo",
+        "action"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:correct",
+      "type": "function",
+      "name": "correct",
+      "filePath": "app/api.py",
+      "lineRange": [
+        235,
+        240
+      ],
+      "summary": "Records a user correction by re-routing a row to a chosen folder via mover.correct.",
+      "tags": [
+        "api-handler",
+        "active-learning",
+        "correction"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:accept",
+      "type": "function",
+      "name": "accept",
+      "filePath": "app/api.py",
+      "lineRange": [
+        242,
+        247
+      ],
+      "summary": "Accepts the predicted folder for a reviewed row, confirming it as a correction.",
+      "tags": [
+        "api-handler",
+        "active-learning",
+        "feedback"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:reveal",
+      "type": "function",
+      "name": "reveal",
+      "filePath": "app/api.py",
+      "lineRange": [
+        249,
+        255
+      ],
+      "summary": "Opens the current location of a logged file in Explorer via app.actions.reveal.",
+      "tags": [
+        "api-handler",
+        "action",
+        "explorer"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:_do_reindex",
+      "type": "function",
+      "name": "_do_reindex",
+      "filePath": "app/api.py",
+      "lineRange": [
+        261,
+        272
+      ],
+      "summary": "Background worker that rebuilds the index and records success, errors, and timing in shared state.",
+      "tags": [
+        "background-task",
+        "indexing",
+        "thread-safe"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:reindex",
+      "type": "function",
+      "name": "reindex",
+      "filePath": "app/api.py",
+      "lineRange": [
+        274,
+        280
+      ],
+      "summary": "Starts a background re-index thread unless one is already running.",
+      "tags": [
+        "api-handler",
+        "indexing",
+        "concurrency"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/api.py:save_settings",
+      "type": "function",
+      "name": "save_settings",
+      "filePath": "app/api.py",
+      "lineRange": [
+        282,
+        326
+      ],
+      "summary": "Validates and persists dashboard settings updates into config.json.",
+      "tags": [
+        "api-handler",
+        "validation",
+        "settings"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "class:app/api.py:BadRequest",
+      "type": "class",
+      "name": "BadRequest",
+      "filePath": "app/api.py",
+      "lineRange": [
+        218,
+        219
+      ],
+      "summary": "Exception signalling invalid client input to the HTTP layer.",
+      "tags": [
+        "exception",
+        "validation",
+        "error-handling"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/config.py:reload_if_changed",
+      "type": "function",
+      "name": "reload_if_changed",
+      "filePath": "app/config.py",
+      "lineRange": [
+        25,
+        39
+      ],
+      "summary": "Reloads config.json into the shared CFG dict when its modification time changes.",
+      "tags": [
+        "hot-reload",
+        "config",
+        "file-watch"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/config.py:save",
+      "type": "function",
+      "name": "save",
+      "filePath": "app/config.py",
+      "lineRange": [
+        41,
+        50
+      ],
+      "summary": "Merges updates into CFG and writes them back to config.json.",
+      "tags": [
+        "persistence",
+        "config",
+        "serialization"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/config.py:norm",
+      "type": "function",
+      "name": "norm",
+      "filePath": "app/config.py",
+      "lineRange": [
+        55,
+        57
+      ],
+      "summary": "Normalises a path to a case-insensitive resolved string for comparisons.",
+      "tags": [
+        "utility",
+        "path-handling",
+        "normalization"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/config.py:is_hidden",
+      "type": "function",
+      "name": "is_hidden",
+      "filePath": "app/config.py",
+      "lineRange": [
+        59,
+        68
+      ],
+      "summary": "Detects hidden or system files via dot-prefix or Windows file attributes.",
+      "tags": [
+        "utility",
+        "filesystem",
+        "windows"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:enabled",
+      "type": "function",
+      "name": "enabled",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        36,
+        37
+      ],
+      "summary": "Reports whether toast notifications are enabled in the config.",
+      "tags": [
+        "config",
+        "notification",
+        "flag"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:register",
+      "type": "function",
+      "name": "register",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        39,
+        55
+      ],
+      "summary": "Registers the app's AUMID in the Windows registry so toasts display with the app name.",
+      "tags": [
+        "windows",
+        "registry",
+        "setup"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:link",
+      "type": "function",
+      "name": "link",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        57,
+        58
+      ],
+      "summary": "Builds an mldo: protocol URI for a toast action button.",
+      "tags": [
+        "utility",
+        "protocol-handler",
+        "url"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:toast_xml",
+      "type": "function",
+      "name": "toast_xml",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        60,
+        72
+      ],
+      "summary": "Builds escaped toast XML with title, text lines, action buttons, and launch target.",
+      "tags": [
+        "xml",
+        "notification",
+        "builder"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:show",
+      "type": "function",
+      "name": "show",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        74,
+        88
+      ],
+      "summary": "Displays a toast by running PowerShell with an encoded WinRT script.",
+      "tags": [
+        "notification",
+        "subprocess",
+        "powershell-interop"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/notifier.py:notify",
+      "type": "function",
+      "name": "notify",
+      "filePath": "app/notifier.py",
+      "lineRange": [
+        93,
+        127
+      ],
+      "summary": "Maps a routing result to an appropriate toast with undo, correct, or open actions.",
+      "tags": [
+        "notification",
+        "event-handler",
+        "ui"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/run.py:single_instance",
+      "type": "function",
+      "name": "single_instance",
+      "filePath": "app/run.py",
+      "lineRange": [
+        15,
+        26
+      ],
+      "summary": "Ensures only one daemon instance runs using a named Windows mutex.",
+      "tags": [
+        "singleton",
+        "windows",
+        "mutex"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/run.py:log_to_file_if_headless",
+      "type": "function",
+      "name": "log_to_file_if_headless",
+      "filePath": "app/run.py",
+      "lineRange": [
+        44,
+        53
+      ],
+      "summary": "Redirects stdout/stderr to a timestamped log file when running without a console.",
+      "tags": [
+        "logging",
+        "headless",
+        "daemon"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/run.py:reindex_loop",
+      "type": "function",
+      "name": "reindex_loop",
+      "filePath": "app/run.py",
+      "lineRange": [
+        66,
+        76
+      ],
+      "summary": "Background loop that rebuilds the index every reindex_hours based on index file age.",
+      "tags": [
+        "background-thread",
+        "scheduling",
+        "indexing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "class:app/run.py:_Timestamped",
+      "type": "class",
+      "name": "_Timestamped",
+      "filePath": "app/run.py",
+      "lineRange": [
+        28,
+        42
+      ],
+      "summary": "Stream wrapper prefixing each written line with a timestamp, delegating other attributes.",
+      "tags": [
+        "logging",
+        "wrapper",
+        "stream"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:is_candidate",
+      "type": "function",
+      "name": "is_candidate",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        20,
+        28
+      ],
+      "summary": "Filters paths to real, non-hidden, non-temporary download files worth routing.",
+      "tags": [
+        "validation",
+        "filter",
+        "filesystem"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:is_unlocked",
+      "type": "function",
+      "name": "is_unlocked",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        30,
+        36
+      ],
+      "summary": "Checks that a file can be opened exclusively, meaning no other process still holds it.",
+      "tags": [
+        "filesystem",
+        "lock-check",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:wait_until_stable",
+      "type": "function",
+      "name": "wait_until_stable",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        38,
+        59
+      ],
+      "summary": "Polls a file until its size stops changing and it is unlocked, indicating the download finished.",
+      "tags": [
+        "polling",
+        "filesystem",
+        "debounce"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:_submit",
+      "type": "function",
+      "name": "_submit",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        69,
+        77
+      ],
+      "summary": "Deduplicates and spawns a worker thread to wait for a candidate file to stabilise.",
+      "tags": [
+        "concurrency",
+        "deduplication",
+        "queue"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:_roots_worker",
+      "type": "function",
+      "name": "_roots_worker",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        91,
+        122
+      ],
+      "summary": "Background worker that applies folder add/remove events and batches file additions into incremental index updates.",
+      "tags": [
+        "background-thread",
+        "incremental-index",
+        "batching"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/watcher.py:start",
+      "type": "function",
+      "name": "start",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        166,
+        190
+      ],
+      "summary": "Starts watchdog observers on the downloads folder and optionally the indexed roots.",
+      "tags": [
+        "entry-point",
+        "observer",
+        "setup"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:use_utf8_stdout",
+      "type": "function",
+      "name": "use_utf8_stdout",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        192,
+        196
+      ],
+      "summary": "Reconfigures stdout to UTF-8 so emoji status lines print on Windows consoles.",
+      "tags": [
+        "utility",
+        "console",
+        "encoding"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/watcher.py:report",
+      "type": "function",
+      "name": "report",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        198,
+        219
+      ],
+      "summary": "Prints a human-readable console line for each routing result status.",
+      "tags": [
+        "logging",
+        "console",
+        "reporting"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "class:app/watcher.py:DownloadHandler",
+      "type": "class",
+      "name": "DownloadHandler",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        79,
+        86
+      ],
+      "summary": "Watchdog handler that submits newly created or moved-in download files.",
+      "tags": [
+        "event-handler",
+        "watchdog",
+        "downloads"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "class:app/watcher.py:RootsHandler",
+      "type": "class",
+      "name": "RootsHandler",
+      "filePath": "app/watcher.py",
+      "lineRange": [
+        124,
+        164
+      ],
+      "summary": "Watchdog handler that queues folder and file changes in indexed roots for incremental index sync.",
+      "tags": [
+        "event-handler",
+        "watchdog",
+        "incremental-index"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/indexer.py",
+      "type": "file",
+      "name": "indexer.py",
+      "filePath": "app/indexer.py",
+      "summary": "Core indexing module that embeds folder contents with a lazily loaded sentence-transformers model and maintains the FAISS folder-centroid index plus its JSON manifest. Supports full rebuilds and incremental add/remove/centroid updates for active learning.",
+      "tags": [
+        "service",
+        "embedding",
+        "vector-index",
+        "faiss",
+        "active-learning",
+        "tested"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Uses a module-level singleton model guarded by threading.Lock so the expensive torch import happens only on the first embed() call."
+    },
+    {
+      "id": "function:app/indexer.py:embed",
+      "type": "function",
+      "name": "embed",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        18,
+        27
+      ],
+      "summary": "Lazily loads the sentence-transformers model under a lock and returns normalized embeddings for a list of texts.",
+      "tags": [
+        "embedding",
+        "lazy-loading",
+        "singleton"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:expand",
+      "type": "function",
+      "name": "expand",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        29,
+        30
+      ],
+      "summary": "Expands a single word using configured aliases/abbreviations before embedding.",
+      "tags": [
+        "utility",
+        "text-normalization",
+        "aliases"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:clean",
+      "type": "function",
+      "name": "clean",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        32,
+        33
+      ],
+      "summary": "Normalizes raw filename/folder text (separators, casing) for embedding.",
+      "tags": [
+        "utility",
+        "text-normalization",
+        "preprocessing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:sample_files",
+      "type": "function",
+      "name": "sample_files",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        35,
+        43
+      ],
+      "summary": "Samples a bounded set of file names from a folder to represent its contents.",
+      "tags": [
+        "utility",
+        "sampling",
+        "filesystem"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:folder_text",
+      "type": "function",
+      "name": "folder_text",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        45,
+        47
+      ],
+      "summary": "Builds the descriptive text for a folder from its name and sampled file names.",
+      "tags": [
+        "utility",
+        "text-building",
+        "embedding-input"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:iter_folders",
+      "type": "function",
+      "name": "iter_folders",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        49,
+        67
+      ],
+      "summary": "Walks the configured root directories, yielding indexable non-hidden folders and their parents for the hierarchy.",
+      "tags": [
+        "filesystem",
+        "traversal",
+        "generator"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:build",
+      "type": "function",
+      "name": "build",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        69,
+        115
+      ],
+      "summary": "Performs a full rebuild: embeds every folder, constructs the FAISS inner-product index and writes the manifest with parent links.",
+      "tags": [
+        "entry-point",
+        "index-build",
+        "faiss"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/indexer.py:load_index",
+      "type": "function",
+      "name": "load_index",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        117,
+        126
+      ],
+      "summary": "Loads the FAISS index and folder manifest from the data directory, returning empty structures when absent.",
+      "tags": [
+        "persistence",
+        "faiss",
+        "loader"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:_save",
+      "type": "function",
+      "name": "_save",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        128,
+        141
+      ],
+      "summary": "Persists the vector matrix as a FAISS index and writes the manifest JSON.",
+      "tags": [
+        "persistence",
+        "serialization",
+        "faiss"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:compute_folder_vector",
+      "type": "function",
+      "name": "compute_folder_vector",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        143,
+        160
+      ],
+      "summary": "Computes a single normalized embedding vector representing a folder's name and contents.",
+      "tags": [
+        "embedding",
+        "centroid",
+        "vector"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:is_indexable_folder",
+      "type": "function",
+      "name": "is_indexable_folder",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        162,
+        190
+      ],
+      "summary": "Checks whether a folder lies under a configured root and is not hidden or excluded, making it eligible for indexing.",
+      "tags": [
+        "validation",
+        "filesystem",
+        "filtering"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/indexer.py:add_folder",
+      "type": "function",
+      "name": "add_folder",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        192,
+        240
+      ],
+      "summary": "Incrementally adds a newly created folder to the index and manifest, wiring its parent relationship.",
+      "tags": [
+        "incremental-update",
+        "faiss",
+        "event-handler"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/indexer.py:remove_folder",
+      "type": "function",
+      "name": "remove_folder",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        242,
+        267
+      ],
+      "summary": "Removes a folder (and its descendants) from the index and manifest, rebuilding parent references.",
+      "tags": [
+        "incremental-update",
+        "faiss",
+        "cleanup"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/indexer.py:update_centroid",
+      "type": "function",
+      "name": "update_centroid",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        269,
+        292
+      ],
+      "summary": "Nudges a folder's centroid toward a new file vector (active learning) and saves the updated index.",
+      "tags": [
+        "active-learning",
+        "centroid",
+        "feedback"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/indexer.py:update_folder_on_file",
+      "type": "function",
+      "name": "update_folder_on_file",
+      "filePath": "app/indexer.py",
+      "lineRange": [
+        294,
+        306
+      ],
+      "summary": "Updates the centroid of a folder when a file is manually placed into it, if the folder is indexed.",
+      "tags": [
+        "active-learning",
+        "event-handler",
+        "centroid"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:app/mover.py",
+      "type": "file",
+      "name": "mover.py",
+      "filePath": "app/mover.py",
+      "summary": "Executes routing decisions: moves downloaded files into the predicted folder subject to confidence threshold and dry-run settings, logs every action to the SQLite audit DB, and supports undo and user corrections that feed back into centroid learning. Also doubles as a CLI.",
+      "tags": [
+        "service",
+        "file-mover",
+        "audit-log",
+        "active-learning",
+        "cli",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/mover.py:unique_path",
+      "type": "function",
+      "name": "unique_path",
+      "filePath": "app/mover.py",
+      "lineRange": [
+        22,
+        33
+      ],
+      "summary": "Returns a non-colliding destination path by appending a numeric suffix when a file of the same name exists.",
+      "tags": [
+        "utility",
+        "filesystem",
+        "collision-handling"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/mover.py:process",
+      "type": "function",
+      "name": "process",
+      "filePath": "app/mover.py",
+      "lineRange": [
+        35,
+        79
+      ],
+      "summary": "Routes a single file, applies threshold/dry-run/missing-folder checks, moves it and logs the outcome with a row id.",
+      "tags": [
+        "entry-point",
+        "routing",
+        "file-move",
+        "audit-log"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/mover.py:undo_last",
+      "type": "function",
+      "name": "undo_last",
+      "filePath": "app/mover.py",
+      "lineRange": [
+        81,
+        83
+      ],
+      "summary": "Undoes the most recently moved file from the audit log.",
+      "tags": [
+        "undo",
+        "audit-log",
+        "convenience"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/mover.py:undo",
+      "type": "function",
+      "name": "undo",
+      "filePath": "app/mover.py",
+      "lineRange": [
+        85,
+        105
+      ],
+      "summary": "Moves a previously moved or corrected file back to its original download location and marks the row undone.",
+      "tags": [
+        "undo",
+        "file-move",
+        "audit-log"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/mover.py:correct",
+      "type": "function",
+      "name": "correct",
+      "filePath": "app/mover.py",
+      "lineRange": [
+        107,
+        140
+      ],
+      "summary": "Moves a logged file to the user-chosen correct folder, records the correction and updates that folder's centroid.",
+      "tags": [
+        "active-learning",
+        "feedback",
+        "file-move"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/router.py",
+      "type": "file",
+      "name": "router.py",
+      "filePath": "app/router.py",
+      "summary": "Routing engine that extracts filename and document text, builds a weighted query embedding, searches the FAISS index with keyword boosts, and descends the folder hierarchy to pick the best destination. Auto-reloads the index when the on-disk file changes.",
+      "tags": [
+        "service",
+        "routing",
+        "vector-search",
+        "faiss",
+        "hierarchy",
+        "tested"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Uses module-level globals as a cached index, invalidated by comparing the index file mtime."
+    },
+    {
+      "id": "function:app/router.py:reload",
+      "type": "function",
+      "name": "reload",
+      "filePath": "app/router.py",
+      "lineRange": [
+        17,
+        28
+      ],
+      "summary": "Reloads the FAISS index and manifest, rebuilding the parent-to-children map and folder name cache.",
+      "tags": [
+        "cache",
+        "index-loading",
+        "hierarchy"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/router.py:extract_text",
+      "type": "function",
+      "name": "extract_text",
+      "filePath": "app/router.py",
+      "lineRange": [
+        40,
+        64
+      ],
+      "summary": "Cleans the filename (dropping duplicate suffixes, expanding aliases) and extracts bounded content from PDFs or text files.",
+      "tags": [
+        "text-extraction",
+        "pdf",
+        "preprocessing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/router.py:query_vector",
+      "type": "function",
+      "name": "query_vector",
+      "filePath": "app/router.py",
+      "lineRange": [
+        66,
+        73
+      ],
+      "summary": "Blends filename and content embeddings with a configurable weight into a normalized query vector.",
+      "tags": [
+        "embedding",
+        "query",
+        "weighting"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/router.py:apply_boosts",
+      "type": "function",
+      "name": "apply_boosts",
+      "filePath": "app/router.py",
+      "lineRange": [
+        75,
+        82
+      ],
+      "summary": "Adds configured keyword bonus scores to folders whose names match terms present in the query text.",
+      "tags": [
+        "scoring",
+        "keyword-boost",
+        "heuristics"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/router.py:route",
+      "type": "function",
+      "name": "route",
+      "filePath": "app/router.py",
+      "lineRange": [
+        84,
+        111
+      ],
+      "summary": "Scores all folders against the file's query vector, applies boosts, then descends to child folders within descend/tie margins to return the best folder and score.",
+      "tags": [
+        "entry-point",
+        "routing",
+        "hierarchical-search"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:notebooks/test_query.py",
+      "type": "file",
+      "name": "test_query.py",
+      "filePath": "notebooks/test_query.py",
+      "summary": "Ad-hoc command-line script that prints the top-5 raw FAISS matches for a filename query and compares them with the router's final pick.",
+      "tags": [
+        "script",
+        "debugging",
+        "query-test",
+        "cli"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:scripts/benchmark_routing.py",
+      "type": "file",
+      "name": "benchmark_routing.py",
+      "filePath": "scripts/benchmark_routing.py",
+      "summary": "Benchmark suite that routes 50 synthetic download samples through the router, measuring extraction, embedding and search latencies and writing summary statistics to data/benchmark_results.json.",
+      "tags": [
+        "benchmark",
+        "performance",
+        "evaluation",
+        "script"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "type": "function",
+      "name": "run_benchmarks",
+      "filePath": "scripts/benchmark_routing.py",
+      "lineRange": [
+        84,
+        207
+      ],
+      "summary": "Loads the index, warms up the model, creates temporary sample files, times each routing stage and outputs latency/score statistics as JSON.",
+      "tags": [
+        "benchmark",
+        "latency",
+        "entry-point"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "document:README.md",
+      "type": "document",
+      "name": "README.md",
+      "filePath": "README.md",
+      "summary": "Project overview for the ML Download Organizer covering the five-stage architecture (watcher, embedding, FAISS routing, safe mover, active-learning feedback) as a Mermaid diagram, latency benchmarks, dashboard usage, quickstart setup, CLI commands, notebooks, and the local-only privacy guarantee.",
+      "tags": [
+        "documentation",
+        "entry-point",
+        "overview",
+        "architecture",
+        "quickstart"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Embeds a Mermaid flowchart with styled subgraphs and LaTeX-formatted benchmark values in Markdown tables."
+    },
+    {
+      "id": "config:config.example.json",
+      "type": "config",
+      "name": "config.example.json",
+      "filePath": "config.example.json",
+      "summary": "Template for the gitignored config.json defining index roots, downloads folder, ignored directories, embedding model, acronym aliases, temp-download extensions, stability polling, confidence/descend/tie thresholds, keyword boosts, reindex interval, dry-run mode, and notifications.",
+      "tags": [
+        "configuration",
+        "template",
+        "routing-thresholds",
+        "embedding"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "document:requirements.txt",
+      "type": "document",
+      "name": "requirements.txt",
+      "filePath": "requirements.txt",
+      "summary": "Pinned Python dependencies for the daemon: faiss-cpu, numpy, pypdf, sentence-transformers, torch, transformers, and watchdog.",
+      "tags": [
+        "dependencies",
+        "build-system",
+        "python",
+        "configuration"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:ui/dashboard.css",
+      "type": "file",
+      "name": "dashboard.css",
+      "filePath": "ui/dashboard.css",
+      "summary": "Dashboard-specific stylesheet layered on the design tokens, navbar and buttons from styles.css, styling stat cards, tabs, activity table, review grid, insight charts (histogram, bar lists, daily chart), folder index, settings form and the correction modal.",
+      "tags": [
+        "stylesheet",
+        "dashboard",
+        "ui",
+        "styling",
+        "layout"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:ui/dashboard.html",
+      "type": "file",
+      "name": "dashboard.html",
+      "filePath": "ui/dashboard.html",
+      "summary": "Markup for the web dashboard showing routing activity, low-confidence files needing review, confidence insights, the indexed folder list and editable settings (threshold, dry-run, roots, aliases), plus a modal for correcting a file's destination folder.",
+      "tags": [
+        "dashboard",
+        "ui",
+        "entry-point",
+        "active-learning",
+        "markup"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:ui/index.html",
+      "type": "file",
+      "name": "index.html",
+      "filePath": "ui/index.html",
+      "summary": "Landing/guide page for the project with a hero section, why-this explainer, interactive routing simulator, setup guide, visual config.json builder and a neural decision pipeline architecture overview.",
+      "tags": [
+        "landing-page",
+        "documentation",
+        "ui",
+        "entry-point",
+        "markup"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "file:ui/styles.css",
+      "type": "file",
+      "name": "styles.css",
+      "filePath": "ui/styles.css",
+      "summary": "Shared base stylesheet defining the editorial design tokens, navigation, buttons, hand-drawn pastel doodle and squiggly highlight effects, and section layouts used by the guide page and reused by the dashboard.",
+      "tags": [
+        "stylesheet",
+        "design-tokens",
+        "ui",
+        "styling",
+        "theme"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Uses CSS custom properties on :root as a token system that dashboard.css extends with its own variables."
+    },
+    {
+      "id": "file:app/actions.py",
+      "type": "file",
+      "name": "actions.py",
+      "filePath": "app/actions.py",
+      "summary": "Handler for Windows toast notification button clicks: parses mldo: protocol URLs and dispatches open, reveal, undo, accept, and correct actions against the move database and mover.",
+      "tags": [
+        "event-handler",
+        "entry-point",
+        "notifications",
+        "windows",
+        "cli",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/actions.py:parse",
+      "type": "function",
+      "name": "parse",
+      "filePath": "app/actions.py",
+      "lineRange": [
+        16,
+        25
+      ],
+      "summary": "Validates an mldo: URL and extracts the action name and a single numeric row id, raising ValueError on malformed input.",
+      "tags": [
+        "validation",
+        "parsing",
+        "url"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/actions.py:pick_folder",
+      "type": "function",
+      "name": "pick_folder",
+      "filePath": "app/actions.py",
+      "lineRange": [
+        27,
+        42
+      ],
+      "summary": "Opens a DPI-aware Tkinter directory picker so the user can choose a correction destination folder.",
+      "tags": [
+        "ui",
+        "tkinter",
+        "dialog"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/actions.py:open_item",
+      "type": "function",
+      "name": "open_item",
+      "filePath": "app/actions.py",
+      "lineRange": [
+        44,
+        53
+      ],
+      "summary": "Opens a moved file with its default app, falling back to revealing its location when it is not a file.",
+      "tags": [
+        "utility",
+        "filesystem",
+        "windows"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/actions.py:reveal",
+      "type": "function",
+      "name": "reveal",
+      "filePath": "app/actions.py",
+      "lineRange": [
+        55,
+        63
+      ],
+      "summary": "Shows a file selected in Windows Explorer, or opens its directory if the file no longer exists.",
+      "tags": [
+        "utility",
+        "filesystem",
+        "explorer"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/actions.py:run",
+      "type": "function",
+      "name": "run",
+      "filePath": "app/actions.py",
+      "lineRange": [
+        65,
+        95
+      ],
+      "summary": "Main dispatcher that looks up the database row for a notification action, performs open/reveal/undo/accept/correct via mover, and sends a follow-up notification.",
+      "tags": [
+        "entry-point",
+        "dispatcher",
+        "event-handler"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:app/database.py",
+      "type": "file",
+      "name": "database.py",
+      "filePath": "app/database.py",
+      "summary": "SQLite audit log for file moves: stores each routed file with its destination, confidence, and status, and supports undo, correction, and review queries.",
+      "tags": [
+        "database",
+        "data-access",
+        "audit-log",
+        "sqlite",
+        "tested"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:app/database.py:_run",
+      "type": "function",
+      "name": "_run",
+      "filePath": "app/database.py",
+      "lineRange": [
+        8,
+        18
+      ],
+      "summary": "Shared helper that opens a SQLite connection, executes one statement, commits, and returns one row, all rows, or the last row id.",
+      "tags": [
+        "database",
+        "utility",
+        "sqlite"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:init",
+      "type": "function",
+      "name": "init",
+      "filePath": "app/database.py",
+      "lineRange": [
+        20,
+        33
+      ],
+      "summary": "Creates the moves table and any missing columns so the audit DB schema is ready.",
+      "tags": [
+        "database",
+        "schema",
+        "initialization"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:log",
+      "type": "function",
+      "name": "log",
+      "filePath": "app/database.py",
+      "lineRange": [
+        35,
+        41
+      ],
+      "summary": "Inserts a new move record with timestamp, source, destination, and routing score.",
+      "tags": [
+        "database",
+        "logging",
+        "write"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:last_moved",
+      "type": "function",
+      "name": "last_moved",
+      "filePath": "app/database.py",
+      "lineRange": [
+        43,
+        47
+      ],
+      "summary": "Returns the most recent move that is still in moved status, used by undo-last.",
+      "tags": [
+        "database",
+        "query",
+        "undo"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:set_status",
+      "type": "function",
+      "name": "set_status",
+      "filePath": "app/database.py",
+      "lineRange": [
+        49,
+        51
+      ],
+      "summary": "Updates a move record status and timestamp.",
+      "tags": [
+        "database",
+        "update",
+        "status"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:set_undone",
+      "type": "function",
+      "name": "set_undone",
+      "filePath": "app/database.py",
+      "lineRange": [
+        53,
+        59
+      ],
+      "summary": "Marks a move as undone and records when it was reverted.",
+      "tags": [
+        "database",
+        "update",
+        "undo"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:set_correction",
+      "type": "function",
+      "name": "set_correction",
+      "filePath": "app/database.py",
+      "lineRange": [
+        61,
+        62
+      ],
+      "summary": "Stores the user-corrected destination for a move.",
+      "tags": [
+        "database",
+        "update",
+        "active-learning"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:recent",
+      "type": "function",
+      "name": "recent",
+      "filePath": "app/database.py",
+      "lineRange": [
+        64,
+        65
+      ],
+      "summary": "Returns the most recent move records for history views.",
+      "tags": [
+        "database",
+        "query",
+        "history"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:recently_undone",
+      "type": "function",
+      "name": "recently_undone",
+      "filePath": "app/database.py",
+      "lineRange": [
+        67,
+        76
+      ],
+      "summary": "Checks whether a path was undone within a recent time window so the watcher does not immediately re-route it.",
+      "tags": [
+        "database",
+        "query",
+        "debounce"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:get",
+      "type": "function",
+      "name": "get",
+      "filePath": "app/database.py",
+      "lineRange": [
+        78,
+        79
+      ],
+      "summary": "Fetches a single move record by id.",
+      "tags": [
+        "database",
+        "query",
+        "lookup"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:app/database.py:mark_corrected",
+      "type": "function",
+      "name": "mark_corrected",
+      "filePath": "app/database.py",
+      "lineRange": [
+        81,
+        85
+      ],
+      "summary": "Marks a move as corrected and records the new destination.",
+      "tags": [
+        "database",
+        "update",
+        "active-learning"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:launch_ui.py",
+      "type": "file",
+      "name": "launch_ui.py",
+      "filePath": "launch_ui.py",
+      "summary": "Standard-library HTTP server that serves the ui/ dashboard and guide and maps /api/* GET and POST routes onto app/api.py, restricted to localhost with Host-header and JSON-only checks.",
+      "tags": [
+        "entry-point",
+        "http-server",
+        "api-handler",
+        "security"
+      ],
+      "complexity": "moderate",
+      "languageNotes": "Subclasses http.server.SimpleHTTPRequestHandler and uses route tables of lambdas; DNS rebinding is blocked by validating the Host header."
+    },
+    {
+      "id": "class:launch_ui.py:OrganizerUIHandler",
+      "type": "class",
+      "name": "OrganizerUIHandler",
+      "filePath": "launch_ui.py",
+      "lineRange": [
+        57,
+        142
+      ],
+      "summary": "Request handler that serves static UI files with no-cache headers, validates the Host header, and dispatches GET/POST API routes to app.api with JSON error handling.",
+      "tags": [
+        "api-handler",
+        "http",
+        "routing",
+        "security"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:launch_ui.py:start_server",
+      "type": "function",
+      "name": "start_server",
+      "filePath": "launch_ui.py",
+      "lineRange": [
+        145,
+        159
+      ],
+      "summary": "Binds a ThreadingHTTPServer on 127.0.0.1 with the UI handler and serves forever.",
+      "tags": [
+        "server",
+        "entry-point",
+        "networking"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:launch_ui.py:main",
+      "type": "function",
+      "name": "main",
+      "filePath": "launch_ui.py",
+      "lineRange": [
+        162,
+        172
+      ],
+      "summary": "CLI entry that checks the UI directory, optionally opens the browser to the dashboard, and starts the server.",
+      "tags": [
+        "entry-point",
+        "cli",
+        "bootstrap"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:notebooks/01_indexing_evaluation.ipynb",
+      "type": "file",
+      "name": "01_indexing_evaluation.ipynb",
+      "filePath": "notebooks/01_indexing_evaluation.ipynb",
+      "summary": "Jupyter notebook evaluating the FAISS folder index: loads the index, embeds folder text and sample files, and inspects centroid quality.",
+      "tags": [
+        "notebook",
+        "evaluation",
+        "embeddings",
+        "faiss"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:notebooks/02_routing_benchmarks.ipynb",
+      "type": "file",
+      "name": "02_routing_benchmarks.ipynb",
+      "filePath": "notebooks/02_routing_benchmarks.ipynb",
+      "summary": "Jupyter notebook benchmarking the router: measures text extraction, query embedding, and routing latency and accuracy against the loaded index.",
+      "tags": [
+        "notebook",
+        "benchmark",
+        "routing",
+        "performance"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:scripts/install_autostart.ps1",
+      "type": "file",
+      "name": "install_autostart.ps1",
+      "filePath": "scripts/install_autostart.ps1",
+      "summary": "Registers a Windows Scheduled Task that launches app/run.py with the venv pythonw at every logon, with battery, restart, and no-time-limit settings, then starts it.",
+      "tags": [
+        "script",
+        "deployment",
+        "windows",
+        "autostart"
+      ],
+      "complexity": "simple",
+      "languageNotes": "Uses ScheduledTasks cmdlets; Task Scheduler defaults (battery stop, 3-day limit) are overridden explicitly."
+    },
+    {
+      "id": "file:scripts/uninstall_autostart.ps1",
+      "type": "file",
+      "name": "uninstall_autostart.ps1",
+      "filePath": "scripts/uninstall_autostart.ps1",
+      "summary": "Stops and unregisters the ML Download Organizer scheduled task so the daemon no longer runs at login.",
+      "tags": [
+        "script",
+        "deployment",
+        "windows",
+        "autostart"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:tests/test_fixes.py",
+      "type": "file",
+      "name": "test_fixes.py",
+      "filePath": "tests/test_fixes.py",
+      "summary": "Sandboxed regression tests for bug fixes: copies app/ into a temp project with its own config, then exercises config, indexer, database, mover, router, watcher, actions, and notifier behavior.",
+      "tags": [
+        "test",
+        "regression",
+        "sandbox",
+        "integration"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:tests/test_fixes.py:check",
+      "type": "function",
+      "name": "check",
+      "filePath": "tests/test_fixes.py",
+      "lineRange": [
+        42,
+        45
+      ],
+      "summary": "Minimal assertion helper that prints pass/fail for a named condition and tracks failures.",
+      "tags": [
+        "test",
+        "assertion",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:tests/test_phase5.py",
+      "type": "file",
+      "name": "test_phase5.py",
+      "filePath": "tests/test_phase5.py",
+      "summary": "Tests the Phase 5 continuous index update and active learning pipeline: dynamic folder creation and deletion, centroid nudging, and root sync in a temp sandbox.",
+      "tags": [
+        "test",
+        "active-learning",
+        "indexing",
+        "integration"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "file:ui/app.js",
+      "type": "file",
+      "name": "app.js",
+      "filePath": "ui/app.js",
+      "summary": "Frontend script for the interactive guide page: routing simulator playground with presets, config JSON generator, guide tabs, snippet copying, toasts, and a backend status check.",
+      "tags": [
+        "component",
+        "ui",
+        "simulator",
+        "frontend"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:ui/app.js:toggleComparisonView",
+      "type": "function",
+      "name": "toggleComparisonView",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        60,
+        77
+      ],
+      "summary": "Switches the guide between comparison view modes and updates button state.",
+      "tags": [
+        "ui",
+        "toggle"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:loadSimulatorPreset",
+      "type": "function",
+      "name": "loadSimulatorPreset",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        80,
+        96
+      ],
+      "summary": "Fills the simulator inputs with a predefined sample file name and content.",
+      "tags": [
+        "ui",
+        "simulator"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:runSimulation",
+      "type": "function",
+      "name": "runSimulation",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        110,
+        220
+      ],
+      "summary": "Simulates routing a file in the browser: scores preset folders against keywords, applies thresholds, and renders the decision with animated results.",
+      "tags": [
+        "simulator",
+        "routing",
+        "ui"
+      ],
+      "complexity": "complex"
+    },
+    {
+      "id": "function:ui/app.js:undoSimulatedMove",
+      "type": "function",
+      "name": "undoSimulatedMove",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        223,
+        235
+      ],
+      "summary": "Reverts the simulated move result in the playground UI.",
+      "tags": [
+        "simulator",
+        "undo",
+        "ui"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:switchGuideTab",
+      "type": "function",
+      "name": "switchGuideTab",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        248,
+        260
+      ],
+      "summary": "Activates a guide tab and its corresponding panel.",
+      "tags": [
+        "ui",
+        "tabs",
+        "navigation"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:generateConfigJson",
+      "type": "function",
+      "name": "generateConfigJson",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        272,
+        300
+      ],
+      "summary": "Builds a config.json snippet from the configurator sliders and inputs.",
+      "tags": [
+        "config",
+        "generator",
+        "ui"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/app.js:copySnippet",
+      "type": "function",
+      "name": "copySnippet",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        311,
+        326
+      ],
+      "summary": "Copies a code snippet to the clipboard and shows feedback.",
+      "tags": [
+        "utility",
+        "clipboard"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:showToast",
+      "type": "function",
+      "name": "showToast",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        329,
+        347
+      ],
+      "summary": "Displays a transient toast message in the guide page.",
+      "tags": [
+        "ui",
+        "notification"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/app.js:checkBackendStatus",
+      "type": "function",
+      "name": "checkBackendStatus",
+      "filePath": "ui/app.js",
+      "lineRange": [
+        350,
+        362
+      ],
+      "summary": "Pings /api/status to show whether the local backend server is running.",
+      "tags": [
+        "api-client",
+        "status",
+        "health-check"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "file:ui/dashboard.js",
+      "type": "file",
+      "name": "dashboard.js",
+      "filePath": "ui/dashboard.js",
+      "summary": "Dashboard frontend in an IIFE that polls the JSON API, renders status, activity history, review queue, insights, index summary, and settings, and handles undo, accept, correct, and reindex actions with safe textContent rendering.",
+      "tags": [
+        "component",
+        "dashboard",
+        "api-client",
+        "frontend",
+        "polling"
+      ],
+      "complexity": "complex",
+      "languageNotes": "Wrapped in a strict-mode IIFE with a central state object; DOM is built via an h() helper to avoid innerHTML injection."
+    },
+    {
+      "id": "function:ui/dashboard.js:api",
+      "type": "function",
+      "name": "api",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        28,
+        46
+      ],
+      "summary": "Fetch wrapper that sends JSON requests to the local API and normalizes errors.",
+      "tags": [
+        "api-client",
+        "http",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderStatus",
+      "type": "function",
+      "name": "renderStatus",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        178,
+        222
+      ],
+      "summary": "Renders daemon status, counts, and reindex state into the header cards.",
+      "tags": [
+        "ui",
+        "render",
+        "status"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderBanners",
+      "type": "function",
+      "name": "renderBanners",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        223,
+        261
+      ],
+      "summary": "Shows warning banners for offline server, missing index, or paused watcher.",
+      "tags": [
+        "ui",
+        "render",
+        "alerts"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderActivity",
+      "type": "function",
+      "name": "renderActivity",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        324,
+        355
+      ],
+      "summary": "Renders the move history table with destinations, confidence bars, and action buttons.",
+      "tags": [
+        "ui",
+        "render",
+        "history"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderReview",
+      "type": "function",
+      "name": "renderReview",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        371,
+        404
+      ],
+      "summary": "Renders the low-confidence review queue awaiting user acceptance or correction.",
+      "tags": [
+        "ui",
+        "render",
+        "active-learning"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:doUndo",
+      "type": "function",
+      "name": "doUndo",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        426,
+        438
+      ],
+      "summary": "Calls the undo API for a move and refreshes the view.",
+      "tags": [
+        "action",
+        "undo",
+        "api-client"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/dashboard.js:reindex",
+      "type": "function",
+      "name": "reindex",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        466,
+        483
+      ],
+      "summary": "Triggers a folder reindex via the API and tracks progress state.",
+      "tags": [
+        "action",
+        "indexing",
+        "api-client"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/dashboard.js:submitCorrect",
+      "type": "function",
+      "name": "submitCorrect",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        548,
+        571
+      ],
+      "summary": "Submits a user-selected correct destination folder for a move, feeding active learning.",
+      "tags": [
+        "action",
+        "active-learning",
+        "api-client"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderInsights",
+      "type": "function",
+      "name": "renderInsights",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        612,
+        641
+      ],
+      "summary": "Renders statistics insights such as confidence histogram and top destination folders.",
+      "tags": [
+        "ui",
+        "render",
+        "analytics"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:renderIndexSummary",
+      "type": "function",
+      "name": "renderIndexSummary",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        653,
+        680
+      ],
+      "summary": "Displays index metadata such as folder count, model, and last build time.",
+      "tags": [
+        "ui",
+        "render",
+        "indexing"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/dashboard.js:saveSettings",
+      "type": "function",
+      "name": "saveSettings",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        734,
+        776
+      ],
+      "summary": "Validates and posts edited settings (thresholds, aliases, roots) to the API.",
+      "tags": [
+        "settings",
+        "validation",
+        "api-client"
+      ],
+      "complexity": "moderate"
+    },
+    {
+      "id": "function:ui/dashboard.js:schedule",
+      "type": "function",
+      "name": "schedule",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        804,
+        819
+      ],
+      "summary": "Schedules the polling loop with backoff while the server is offline.",
+      "tags": [
+        "polling",
+        "timer",
+        "utility"
+      ],
+      "complexity": "simple"
+    },
+    {
+      "id": "function:ui/dashboard.js:wire",
+      "type": "function",
+      "name": "wire",
+      "filePath": "ui/dashboard.js",
+      "lineRange": [
+        820,
+        866
+      ],
+      "summary": "Attaches all DOM event listeners for tabs, buttons, search, and settings forms.",
+      "tags": [
+        "event-handler",
+        "ui",
+        "initialization"
+      ],
+      "complexity": "moderate"
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:daemon_running",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:daemon_running",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:_row",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:_manifest",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:status",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:status",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:history",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:history",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:review_queue",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:review_queue",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:stats",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:stats",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:folders",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:folders",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:settings",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:settings",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:undo",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:undo",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:undo_last",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:undo_last",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:correct",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:correct",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:accept",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:accept",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:reveal",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:reveal",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:_do_reindex",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:reindex",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:reindex",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:save_settings",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "function:app/api.py:save_settings",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "class:app/api.py:BadRequest",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "class:app/api.py:BadRequest",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:reload_if_changed",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:reload_if_changed",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:save",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:save",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:norm",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:norm",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:is_hidden",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "function:app/config.py:is_hidden",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:enabled",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:enabled",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:register",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:register",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:link",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:link",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:toast_xml",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:toast_xml",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:show",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:show",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:notify",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "function:app/notifier.py:notify",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:single_instance",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:single_instance",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:log_to_file_if_headless",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:log_to_file_if_headless",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:reindex_loop",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "function:app/run.py:reindex_loop",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "class:app/run.py:_Timestamped",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:is_candidate",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:is_candidate",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:is_unlocked",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:is_unlocked",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:wait_until_stable",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:wait_until_stable",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:_submit",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:_roots_worker",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:start",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:start",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:use_utf8_stdout",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:use_utf8_stdout",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:report",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "function:app/watcher.py:report",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "class:app/watcher.py:DownloadHandler",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "class:app/watcher.py:DownloadHandler",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "class:app/watcher.py:RootsHandler",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "class:app/watcher.py:RootsHandler",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "file:app/notifier.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "file:app/watcher.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/run.py",
+      "target": "file:app/mover.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/mover.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/indexer.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/indexer.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/mover.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/notifier.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "function:app/api.py:undo",
+      "target": "function:app/mover.py:undo",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/api.py:undo_last",
+      "target": "function:app/mover.py:undo_last",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/api.py:correct",
+      "target": "function:app/mover.py:correct",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/api.py:accept",
+      "target": "function:app/mover.py:correct",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/api.py:_do_reindex",
+      "target": "function:app/indexer.py:build",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/run.py:reindex_loop",
+      "target": "function:app/indexer.py:build",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/watcher.py:_roots_worker",
+      "target": "function:app/indexer.py:add_folder",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/watcher.py:_roots_worker",
+      "target": "function:app/indexer.py:remove_folder",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/watcher.py:_submit",
+      "target": "function:app/watcher.py:is_candidate",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/watcher.py:wait_until_stable",
+      "target": "function:app/watcher.py:is_unlocked",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:embed",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:embed",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:expand",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:expand",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:clean",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:clean",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:sample_files",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:sample_files",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:folder_text",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:folder_text",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:iter_folders",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:iter_folders",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:build",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:build",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:load_index",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:load_index",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:_save",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:compute_folder_vector",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:compute_folder_vector",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:is_indexable_folder",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:is_indexable_folder",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:add_folder",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:add_folder",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:remove_folder",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:remove_folder",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:update_centroid",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:update_centroid",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:update_folder_on_file",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "function:app/indexer.py:update_folder_on_file",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:unique_path",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:unique_path",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:process",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:process",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:undo_last",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:undo_last",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:undo",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:undo",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:correct",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "function:app/mover.py:correct",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:reload",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:reload",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:extract_text",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:extract_text",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:query_vector",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:query_vector",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:apply_boosts",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:apply_boosts",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:route",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "function:app/router.py:route",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:scripts/benchmark_routing.py",
+      "target": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:scripts/benchmark_routing.py",
+      "target": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/benchmark_routing.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:scripts/benchmark_routing.py",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "file:app/database.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "function:app/mover.py:process",
+      "target": "function:app/config.py:reload_if_changed",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:correct",
+      "target": "function:app/config.py:norm",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:iter_folders",
+      "target": "function:app/config.py:is_hidden",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:build",
+      "target": "function:app/indexer.py:iter_folders",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:build",
+      "target": "function:app/indexer.py:embed",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:build",
+      "target": "function:app/indexer.py:_save",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:folder_text",
+      "target": "function:app/indexer.py:sample_files",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:compute_folder_vector",
+      "target": "function:app/indexer.py:embed",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:add_folder",
+      "target": "function:app/indexer.py:is_indexable_folder",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:add_folder",
+      "target": "function:app/indexer.py:compute_folder_vector",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:add_folder",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:add_folder",
+      "target": "function:app/indexer.py:_save",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:remove_folder",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:remove_folder",
+      "target": "function:app/indexer.py:_save",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:update_centroid",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/indexer.py:update_centroid",
+      "target": "function:app/indexer.py:_save",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:reload",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:extract_text",
+      "target": "function:app/indexer.py:clean",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:extract_text",
+      "target": "function:app/indexer.py:expand",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:query_vector",
+      "target": "function:app/indexer.py:embed",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:route",
+      "target": "function:app/router.py:extract_text",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:route",
+      "target": "function:app/router.py:query_vector",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/router.py:route",
+      "target": "function:app/router.py:apply_boosts",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:process",
+      "target": "function:app/router.py:route",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:process",
+      "target": "function:app/mover.py:unique_path",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:undo_last",
+      "target": "function:app/mover.py:undo",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:undo",
+      "target": "function:app/mover.py:unique_path",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:correct",
+      "target": "function:app/mover.py:unique_path",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:correct",
+      "target": "function:app/indexer.py:update_centroid",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:correct",
+      "target": "function:app/router.py:query_vector",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:app/mover.py:correct",
+      "target": "function:app/router.py:extract_text",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "target": "function:app/router.py:route",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "target": "function:app/router.py:extract_text",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "target": "function:app/router.py:query_vector",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "function:scripts/benchmark_routing.py:run_benchmarks",
+      "target": "function:app/indexer.py:embed",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "function:app/indexer.py:load_index",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "function:app/router.py:extract_text",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "function:app/router.py:query_vector",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:notebooks/test_query.py",
+      "target": "function:app/router.py:route",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:launch_ui.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/indexer.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/run.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/mover.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/watcher.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/router.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/notifier.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:app/database.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "file:scripts/benchmark_routing.py",
+      "type": "documents",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "config:config.example.json",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:README.md",
+      "target": "document:requirements.txt",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "config:config.example.json",
+      "target": "file:app/config.py",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "config:config.example.json",
+      "target": "file:app/indexer.py",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "config:config.example.json",
+      "target": "file:app/router.py",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "config:config.example.json",
+      "target": "file:app/watcher.py",
+      "type": "configures",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "document:requirements.txt",
+      "target": "file:app/indexer.py",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "document:requirements.txt",
+      "target": "file:app/watcher.py",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:ui/index.html",
+      "target": "file:ui/styles.css",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/index.html",
+      "target": "file:ui/app.js",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.html",
+      "target": "file:ui/styles.css",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.html",
+      "target": "file:ui/dashboard.css",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.html",
+      "target": "file:ui/dashboard.js",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.css",
+      "target": "file:ui/styles.css",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.html",
+      "target": "file:ui/index.html",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:parse",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:parse",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:pick_folder",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:pick_folder",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:open_item",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:open_item",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:reveal",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:reveal",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:run",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "function:app/actions.py:run",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:_run",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:_run",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:init",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:init",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:log",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:log",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:last_moved",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:last_moved",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_status",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_status",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_undone",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_undone",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_correction",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:set_correction",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:recent",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:recent",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:recently_undone",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:recently_undone",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:get",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:get",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:mark_corrected",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "function:app/database.py:mark_corrected",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "class:launch_ui.py:OrganizerUIHandler",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "class:launch_ui.py:OrganizerUIHandler",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "function:launch_ui.py:start_server",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "function:launch_ui.py:start_server",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "function:launch_ui.py:main",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "function:launch_ui.py:main",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "function:tests/test_fixes.py:check",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "function:tests/test_fixes.py:check",
+      "type": "exports",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:toggleComparisonView",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:loadSimulatorPreset",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:runSimulation",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:undoSimulatedMove",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:switchGuideTab",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:generateConfigJson",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:copySnippet",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:showToast",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "function:ui/app.js:checkBackendStatus",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:api",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderStatus",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderBanners",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderActivity",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderReview",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:doUndo",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:reindex",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:submitCorrect",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderInsights",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:renderIndexSummary",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:saveSettings",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:schedule",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "function:ui/dashboard.js:wire",
+      "type": "contains",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:launch_ui.py",
+      "target": "file:app/api.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "file:app/database.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "file:app/notifier.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/database.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/mover.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/watcher.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/actions.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_fixes.py",
+      "target": "file:app/notifier.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_phase5.py",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_phase5.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:tests/test_phase5.py",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/01_indexing_evaluation.ipynb",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/01_indexing_evaluation.ipynb",
+      "target": "file:app/config.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/02_routing_benchmarks.ipynb",
+      "target": "file:app/router.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:notebooks/02_routing_benchmarks.ipynb",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "file:app/mover.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "function:app/actions.py:run",
+      "target": "function:app/database.py:get",
+      "type": "calls",
+      "direction": "forward",
+      "weight": 0.8
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/database.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/mover.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/notifier.py",
+      "target": "file:tests/test_fixes.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/config.py",
+      "target": "file:tests/test_phase5.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/indexer.py",
+      "target": "file:tests/test_phase5.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:app/router.py",
+      "target": "file:tests/test_phase5.py",
+      "type": "tested_by",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:scripts/install_autostart.ps1",
+      "target": "file:app/run.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:scripts/uninstall_autostart.ps1",
+      "target": "file:scripts/install_autostart.ps1",
+      "type": "related",
+      "direction": "forward",
+      "weight": 0.5
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "file:app/api.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/dashboard.js",
+      "target": "file:launch_ui.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:ui/app.js",
+      "target": "file:launch_ui.py",
+      "type": "depends_on",
+      "direction": "forward",
+      "weight": 0.6
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/database.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/mover.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/actions.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/api.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/actions.py",
+      "target": "file:app/mover.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/indexer.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/notifier.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    },
+    {
+      "source": "file:app/watcher.py",
+      "target": "file:app/mover.py",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7
+    }
+  ],
+  "layers": [
+    {
+      "id": "layer:ml-core",
+      "name": "ML Indexing & Routing",
+      "description": "Sentence-transformer embedding of folder contents into a FAISS centroid index and the weighted filename/text routing engine that picks the closest destination folder.",
+      "nodeIds": [
+        "file:app/indexer.py",
+        "file:app/router.py"
+      ]
+    },
+    {
+      "id": "layer:daemon",
+      "name": "Daemon & File Operations",
+      "description": "Background daemon entry point, watchdog-based downloads watcher, the mover that executes routing decisions, and the SQLite audit log of moves.",
+      "nodeIds": [
+        "file:app/run.py",
+        "file:app/watcher.py",
+        "file:app/mover.py",
+        "file:app/database.py"
+      ]
+    },
+    {
+      "id": "layer:integration",
+      "name": "Notifications & Dashboard API",
+      "description": "User-facing integration points: Windows toast notifications and their button-click handler, the JSON dashboard API with active-learning feedback, and the local HTTP server that hosts the UI.",
+      "nodeIds": [
+        "file:app/notifier.py",
+        "file:app/actions.py",
+        "file:app/api.py",
+        "file:launch_ui.py"
+      ]
+    },
+    {
+      "id": "layer:ui",
+      "name": "Web Dashboard UI",
+      "description": "Static HTML, CSS and JavaScript for the routing-activity dashboard and the interactive guide page with its routing simulator.",
+      "nodeIds": [
+        "file:ui/index.html",
+        "file:ui/dashboard.html",
+        "file:ui/styles.css",
+        "file:ui/dashboard.css",
+        "file:ui/app.js",
+        "file:ui/dashboard.js"
+      ]
+    },
+    {
+      "id": "layer:test",
+      "name": "Tests, Benchmarks & Notebooks",
+      "description": "Regression and active-learning tests, the synthetic routing benchmark, and Jupyter notebooks and query scripts used to evaluate index and router quality.",
+      "nodeIds": [
+        "file:tests/test_fixes.py",
+        "file:tests/test_phase5.py",
+        "file:scripts/benchmark_routing.py",
+        "file:notebooks/01_indexing_evaluation.ipynb",
+        "file:notebooks/02_routing_benchmarks.ipynb",
+        "file:notebooks/test_query.py"
+      ]
+    },
+    {
+      "id": "layer:config",
+      "name": "Configuration & Deployment",
+      "description": "Central path/config loader, the config.json template, pinned dependencies, project README, and PowerShell scripts that register or remove the Windows autostart scheduled task.",
+      "nodeIds": [
+        "file:app/config.py",
+        "config:config.example.json",
+        "document:requirements.txt",
+        "document:README.md",
+        "file:scripts/install_autostart.ps1",
+        "file:scripts/uninstall_autostart.ps1"
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "order": 1,
+      "title": "Project Overview",
+      "description": "Start with the README, which frames the ML Download Organizer as a background daemon that reads new downloads, embeds them with all-MiniLM-L6-v2, and routes each file to the closest folder via FAISS. It lays out the five-stage pipeline (watcher, embedding, FAISS routing, safe mover, active-learning feedback) that the rest of this tour walks through in order.",
+      "nodeIds": [
+        "document:README.md"
+      ]
+    },
+    {
+      "order": 2,
+      "title": "Configuration and Dependencies",
+      "description": "Nearly every module imports config.py, which anchors paths to the project root, loads config.json into CFG, and hot-reloads it when the file changes. config.example.json is the template for that gitignored file, defining index roots, the downloads folder, ignored directories, the embedding model, and acronym aliases, while requirements.txt pins the ML and filesystem stack (sentence-transformers, faiss-cpu, pypdf, watchdog). Understanding these settings first makes every later threshold and path reference meaningful.",
+      "nodeIds": [
+        "file:app/config.py",
+        "config:config.example.json",
+        "document:requirements.txt"
+      ]
+    },
+    {
+      "order": 3,
+      "title": "The Daemon Entry Point",
+      "description": "run.py is the runtime root: it enforces a single instance, timestamps logs when running headless, waits for the downloads drive, builds the index on first run, and then starts the watcher. Following its imports outward reaches the indexer, watcher, mover, and notifier, which is the order the next steps follow.",
+      "nodeIds": [
+        "file:app/run.py"
+      ]
+    },
+    {
+      "order": 4,
+      "title": "Building the FAISS Index",
+      "description": "indexer.py is the most depended-upon module in the project. It lazily loads the sentence-transformers model, embeds the contents of each folder under the index roots, and stores one centroid vector per folder in a FAISS index. That centroid index is the map of your filesystem that every routing decision is measured against.",
+      "nodeIds": [
+        "file:app/indexer.py"
+      ],
+      "languageLesson": "FAISS IndexFlatIP computes inner products; when vectors are L2-normalised first, inner product equals cosine similarity, so an exact flat index doubles as a cosine-similarity search with no approximation."
+    },
+    {
+      "order": 5,
+      "title": "The Routing Engine",
+      "description": "Building on the centroid index from Step 4, router.py turns a single download into a destination. It extracts the filename and document text, builds a weighted query embedding, searches FAISS, applies keyword boosts, and descends the folder hierarchy to choose a specific subfolder. This is where the project's machine-learning judgment actually happens.",
+      "nodeIds": [
+        "file:app/router.py"
+      ]
+    },
+    {
+      "order": 6,
+      "title": "Watching the Downloads Folder",
+      "description": "watcher.py is the ingestion stage: built on watchdog, it filters out partial downloads, waits until a file is stable and unlocked, and queues it for routing. A second handler watches the index roots so folder additions, deletions, and moves are synced into the index incrementally, keeping the centroids from Step 4 current without a full rebuild.",
+      "nodeIds": [
+        "file:app/watcher.py"
+      ],
+      "languageLesson": "watchdog uses an observer-plus-handler pattern: you subclass FileSystemEventHandler and override methods such as on_created or on_moved, and the Observer thread calls them as OS events arrive. Heavy work belongs on a separate queue so the event thread stays responsive."
+    },
+    {
+      "order": 7,
+      "title": "Safe Moves and Audit Log",
+      "description": "mover.py executes the router's decision only when confidence clears the threshold and dry-run is off, resolving name collisions before moving the file. Every action is written through database.py, a SQLite audit log that records destination, confidence, and status. That log is what makes undo, correction, and the review queue in later steps possible.",
+      "nodeIds": [
+        "file:app/mover.py",
+        "file:app/database.py"
+      ]
+    },
+    {
+      "order": 8,
+      "title": "Toast Notifications and Actions",
+      "description": "After a move, notifier.py shows a Windows toast through PowerShell and WinRT, with buttons that use mldo: protocol links. actions.py handles those clicks, parsing the URL and dispatching open, reveal, undo, accept, or correct against the mover and audit database from Step 7. This closes the feedback loop directly from the desktop.",
+      "nodeIds": [
+        "file:app/notifier.py",
+        "file:app/actions.py"
+      ]
+    },
+    {
+      "order": 9,
+      "title": "Dashboard API and Server",
+      "description": "api.py exposes plain functions that return JSON-serialisable data for status, history, the review queue, stats, folders, and settings, plus feedback operations such as correct and accept that drive active learning. launch_ui.py is a standard-library HTTP server, restricted to localhost, that serves the ui/ folder and maps /api/* routes onto those functions. Keeping the API as plain functions keeps it testable apart from the HTTP layer.",
+      "nodeIds": [
+        "file:app/api.py",
+        "file:launch_ui.py"
+      ]
+    },
+    {
+      "order": 10,
+      "title": "The Web Dashboard",
+      "description": "dashboard.html and dashboard.js are the browser side of Step 9: the script polls the JSON API and renders routing activity, low-confidence files needing review, insights, the indexed folders, and editable settings. Its styling is layered on the shared design tokens in styles.css. Corrections made here flow back through the API to the feedback pipeline.",
+      "nodeIds": [
+        "file:ui/dashboard.html",
+        "file:ui/dashboard.js",
+        "file:ui/styles.css"
+      ],
+      "languageLesson": "dashboard.js is wrapped in an IIFE (Immediately Invoked Function Expression), which gives it a private scope so its variables do not leak into the global window object."
+    },
+    {
+      "order": 11,
+      "title": "Guide Page and Simulator",
+      "description": "index.html and app.js form the project's landing and guide page, with an interactive routing simulator, a setup guide, and a visual config.json builder. They offer a hands-on way to explore the routing ideas from Steps 4 and 5 and to produce the configuration described in Step 2.",
+      "nodeIds": [
+        "file:ui/index.html",
+        "file:ui/app.js"
+      ]
+    },
+    {
+      "order": 12,
+      "title": "Tests and Active Learning",
+      "description": "test_fixes.py runs sandboxed regression tests by copying app/ into a temporary project and exercising config, indexer, database, mover, router, and more. test_phase5.py covers continuous index updates and active learning: dynamic folder creation and deletion, centroid nudging, and root sync. Together they guard the pipeline you have just traced.",
+      "nodeIds": [
+        "file:tests/test_fixes.py",
+        "file:tests/test_phase5.py"
+      ]
+    },
+    {
+      "order": 13,
+      "title": "Benchmarks and Evaluation",
+      "description": "benchmark_routing.py routes 50 synthetic downloads through the router and measures extraction, embedding, and search latency separately. The notebooks dig into index centroid quality and router latency and accuracy, showing how the design decisions from Steps 4 and 5 perform in practice.",
+      "nodeIds": [
+        "file:scripts/benchmark_routing.py",
+        "file:notebooks/01_indexing_evaluation.ipynb",
+        "file:notebooks/02_routing_benchmarks.ipynb"
+      ]
+    },
+    {
+      "order": 14,
+      "title": "Autostart Deployment",
+      "description": "The daemon is deployed as a Windows Scheduled Task: install_autostart.ps1 registers a task that launches app/run.py with the venv pythonw at every logon, with battery, restart, and no-time-limit settings, and uninstall_autostart.ps1 removes it. This is how the entry point from Step 3 becomes an always-on background service.",
+      "nodeIds": [
+        "file:scripts/install_autostart.ps1",
+        "file:scripts/uninstall_autostart.ps1"
+      ],
+      "languageLesson": "Running a script with pythonw.exe instead of python.exe starts it without a console window, which is why run.py redirects its logs to a file when headless."
+    }
+  ]
+}
