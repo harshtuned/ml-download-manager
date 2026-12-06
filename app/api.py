@@ -96,7 +96,7 @@ def _iso(ts):
 
 def status():
     config.reload_if_changed()
-    counts = Counter(r["status"] for r in database.recent(1_000_000))
+    counts = database.counts()
     try:
         index_mtime = INDEX.stat().st_mtime
     except FileNotFoundError:
@@ -119,8 +119,14 @@ def status():
         "counts": dict(counts),
     }
 
+def _int(value, name):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise BadRequest(f"{name} must be a whole number")
+
 def history(limit=100, status_filter=None, q=None):
-    limit = max(1, min(int(limit), 1000))
+    limit = max(1, min(_int(limit, "limit"), 1000))
     rows = database.recent(5000 if (status_filter or q) else limit)
     out = []
     q = (q or "").lower().strip()
@@ -193,7 +199,7 @@ def stats():
     }
 
 def folders(q="", limit=50):
-    limit = max(1, min(int(limit), 500))
+    limit = max(1, min(_int(limit, "limit"), 500))
     terms = (q or "").lower().split()
     rows = _manifest()
     hits = []
@@ -261,7 +267,8 @@ _reindex = {"running": False, "started": None, "finished": None, "error": None,
 def _do_reindex():
     try:
         from app import indexer
-        indexer.build()
+        if not indexer.build():
+            raise RuntimeError("no folders found under the configured roots")
         with _reindex_lock:
             _reindex.update(error=None, folders=len(_manifest()))
     except Exception as e:

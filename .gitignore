@@ -14,3 +14,11 @@ data/*.log*
 config.json
 # local backups
 *.bak*
+# index bookkeeping
+data/index.lock
+data/index.built
+# benchmark output lists your folder paths
+data/benchmark_results.json
+# understand-anything scratch output
+.ua/.trash-*/
+.ua/intermediate/

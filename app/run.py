@@ -64,21 +64,29 @@ if not DOWNLOADS.is_dir():
 from app import indexer, mover, notifier, watcher
 
 def reindex_loop():
-    hours = indexer.CFG.get("reindex_hours", 24)
-    idx = indexer.DATA / "index.faiss"
+    """Full rebuild every reindex_hours. Timed from the last *full* build:
+    incremental updates also rewrite index.faiss and must not postpone it.
+    The interval is re-read each minute, so a dashboard change applies."""
+    last = indexer.last_full_build() or 0.0
     while True:
-        age = time.time() - idx.stat().st_mtime if idx.exists() else float("inf")
-        time.sleep(max(60, hours * 3600 - age))
+        time.sleep(60)
+        indexer.reload_if_changed()
+        hours = float(indexer.CFG.get("reindex_hours", 24))
+        if time.time() - last < hours * 3600:
+            continue
+        # Set before building: a failed or empty build waits a full interval
+        # instead of retrying every minute.
+        last = time.time()
         try:
-            indexer.build()
-            print("background re-index done")
+            if indexer.build():
+                print("background re-index done")
         except Exception as e:
             print("re-index failed:", e)
 
 watcher.use_utf8_stdout()
 
 # Without an index the first download would crash route(); build it up front.
-if not (indexer.DATA / "index.faiss").exists():
+if not indexer.index_exists():
     print("no index yet, building it now (first run)...")
     indexer.build()
 

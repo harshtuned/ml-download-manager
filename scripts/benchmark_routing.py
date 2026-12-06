@@ -1,6 +1,10 @@
-"""Comprehensive routing accuracy and latency benchmark suite for ML Download Organizer.
-Tests 50 realistic test downloads, measures embedding and search latencies,
-and generates statistical distributions for portfolio documentation.
+"""Routing latency and confidence benchmark for ML Download Organizer.
+Routes the sample downloads below against your real index and reports, per
+stage, how long it takes and how many would clear the confidence threshold.
+
+It does NOT measure accuracy: the samples have no expected folder, because
+the right answer depends on each user's own folders. The JSON it writes lists
+your folder paths, so data/benchmark_results.json is gitignored.
 """
 import json
 import os
@@ -13,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.indexer import load_index
-from app.router import route, extract_text, query_vector, embed, CFG
+from app.router import rank, extract_text, query_vector, embed, CFG
 
 BENCHMARK_SAMPLES = [
     # --- GATE / Computer Science Core ---
@@ -108,33 +112,22 @@ def run_benchmarks():
     
     for i, item in enumerate(BENCHMARK_SAMPLES):
         fname = item["name"]
-        # If it's intended to be a PDF, create a valid minimal PDF with the text
-        if fname.endswith(".pdf"):
-            from pypdf import PdfWriter
-            writer = PdfWriter()
-            # If text, we can write a text file with .txt or create a simple page
-            # To ensure genuine PDF text extraction without third-party reportlab:
-            file_path = temp_dir / fname.replace(".pdf", ".txt")
-        else:
-            file_path = temp_dir / fname
-
+        # Samples are plain text. A ".pdf" name is written as ".txt" (no PDF
+        # writer that embeds text is installed), so the filename signal is the
+        # same but PDF parsing itself is NOT part of this benchmark.
+        file_path = temp_dir / (fname[:-4] + ".txt" if fname.endswith(".pdf") else fname)
         file_path.write_text(item["text"], encoding="utf-8")
 
-        # Measure extraction latency
-        t_start = time.perf_counter()
+        # Each stage is timed once; total is their sum (route() would redo
+        # extraction and embedding and double-count them).
+        t0 = time.perf_counter()
         name, content = extract_text(str(file_path))
-        t_extract = (time.perf_counter() - t_start) * 1000
-
-        # Measure embedding latency
-        t_embed_start = time.perf_counter()
+        t1 = time.perf_counter()
         q_vec = query_vector(name, content)
-        t_embed = (time.perf_counter() - t_embed_start) * 1000
-
-        # Measure FAISS search + descent latency
-        t_search_start = time.perf_counter()
-        predicted_folder, score = route(str(file_path))
-        t_total = (time.perf_counter() - t_start) * 1000
-        t_search = (time.perf_counter() - t_search_start) * 1000
+        t2 = time.perf_counter()
+        predicted_folder, score = rank(q_vec, f"{name} {content}")
+        t3 = time.perf_counter()
+        t_extract, t_embed, t_search = (t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000
 
         results.append({
             "id": i + 1,
@@ -144,7 +137,7 @@ def run_benchmarks():
             "t_extract_ms": t_extract,
             "t_embed_ms": t_embed,
             "t_search_ms": t_search,
-            "t_total_ms": t_total,
+            "t_total_ms": t_extract + t_embed + t_search,
             "above_threshold": score >= CFG.get("confidence_threshold", 0.50)
         })
 
@@ -178,7 +171,7 @@ def run_benchmarks():
     print(f"Sub-component Latencies:")
     print(f"  - Avg Text Extraction:    {np.mean([r['t_extract_ms'] for r in results]):.2f} ms")
     print(f"  - Avg Neural Embedding:   {np.mean(embed_times):.2f} ms")
-    print(f"  - Avg FAISS Vector Match: {np.mean(search_times):.2f} ms")
+    print(f"  - Avg Search + Descent:  {np.mean(search_times):.2f} ms")
     print("-" * 70)
     print(f"Cosine Similarity Score Distribution:")
     print(f"  - Mean Similarity:        {np.mean(scores):.3f}")

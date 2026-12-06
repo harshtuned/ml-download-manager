@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
-from app.config import DATA
+from app.config import DATA, norm
 from app.indexer import CFG, clean, embed, load_index, expand
 
 _index = None
@@ -24,7 +24,7 @@ def reload():
     _children = {}
     for m in _manifest:
         if m["parent"] is not None:
-            _children.setdefault(m["parent"], []).append(m["id"])
+            _children.setdefault(norm(m["parent"]), []).append(m["id"])
     _names = [Path(m["path"]).name.lower() for m in _manifest]
 
 def _index_mtime():
@@ -85,19 +85,26 @@ def route(path):
     _ensure_loaded()
     if _index.ntotal == 0:
         return None, 0.0
-
     name, content = extract_text(path)
-    q = query_vector(name, content).astype("float32").reshape(1, -1)
+    return rank(query_vector(name, content), f"{name} {content}")
+
+def rank(qvec, text):
+    """Search + keyword boosts + descent for an already-embedded query.
+    Split out of route() so the benchmark can time each stage on its own."""
+    _ensure_loaded()
+    if _index.ntotal == 0:
+        return None, 0.0
+    q = np.asarray(qvec, dtype="float32").reshape(1, -1)
 
     sims, ids = _index.search(q, _index.ntotal)
     scores = np.zeros(_index.ntotal, dtype="float32")
     scores[ids[0]] = sims[0]
-    scores = apply_boosts(scores, f"{name} {content}")
+    scores = apply_boosts(scores, text)
 
     node = int(np.argmax(scores))
 
     while True:
-        kids = _children.get(_manifest[node]["path"], [])
+        kids = _children.get(norm(_manifest[node]["path"]), [])
         if not kids:
             break
         ranked = sorted(kids, key=lambda k: scores[k], reverse=True)

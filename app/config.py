@@ -56,6 +56,16 @@ def norm(path):
     """Comparable form of a path: absolute, normalized, case-folded on Windows."""
     return os.path.normcase(os.path.abspath(os.path.expanduser(str(path))))
 
+def is_within(path, parent):
+    """True if `path` is `parent` or anywhere below it."""
+    p, q = norm(path), norm(parent)
+    return p == q or p.startswith(q.rstrip(os.sep) + os.sep)
+
+def in_project(path):
+    """The organizer's own folder (code, index, database, log) is never a
+    destination and its file churn must not feed back into the index."""
+    return is_within(path, BASE)
+
 def is_hidden(path):
     """Dotfiles, Office lock files (~$x.docx) and Windows hidden/system files
     such as desktop.ini and Thumbs.db."""

@@ -53,28 +53,7 @@ let lastSimulatedFile = null;
 // Initialize on DOM load
 document.addEventListener("DOMContentLoaded", () => {
   generateConfigJson();
-  checkBackendStatus();
 });
-
-// Switch Hero Comparison View
-function toggleComparisonView(view) {
-  const afterBtn = document.getElementById("tab-after-btn");
-  const beforeBtn = document.getElementById("tab-before-btn");
-  const afterView = document.getElementById("view-after");
-  const beforeView = document.getElementById("view-before");
-
-  if (view === "after") {
-    afterBtn.classList.add("active");
-    beforeBtn.classList.remove("active");
-    afterView.classList.remove("hidden");
-    beforeView.classList.add("hidden");
-  } else {
-    beforeBtn.classList.add("active");
-    afterBtn.classList.remove("active");
-    beforeView.classList.remove("hidden");
-    afterView.classList.add("hidden");
-  }
-}
 
 // Load a preset into the simulator form
 function loadSimulatorPreset(index) {
@@ -332,10 +311,11 @@ function showToast(message, type = "info") {
 
   const toast = document.createElement("div");
   toast.className = "toast";
-  toast.innerHTML = `
-    <span>${type === "success" ? "✅" : "ℹ️"}</span>
-    <span>${message}</span>
-  `;
+  const icon = document.createElement("span");
+  icon.textContent = type === "success" ? "✅" : "ℹ️";
+  const text = document.createElement("span");
+  text.textContent = message;   // may contain what the user typed: never innerHTML
+  toast.append(icon, text);
   container.appendChild(toast);
 
   setTimeout(() => {
@@ -344,19 +324,4 @@ function showToast(message, type = "info") {
     toast.style.transition = "0.3s ease";
     setTimeout(() => toast.remove(), 300);
   }, 3500);
-}
-
-// Check if Python launcher daemon backend is reachable
-function checkBackendStatus() {
-  fetch("/api/status")
-    .then(res => res.json())
-    .then(data => {
-      const badge = document.getElementById("daemon-badge-text");
-      if (badge && data.status) {
-        badge.innerText = `Daemon Live (${data.indexed_folders || 142} folders indexed)`;
-      }
-    })
-    .catch(() => {
-      // Standalone mode is fine
-    });
 }

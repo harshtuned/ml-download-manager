@@ -30,7 +30,7 @@ from app import api  # noqa: E402  (needs sys.path above)
 
 HOST = "127.0.0.1"
 PORT = 8080
-ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"[::1]:{PORT}", "localhost", "127.0.0.1", f"localhost", f"127.0.0.1"}
+ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"[::1]:{PORT}", "localhost", "127.0.0.1"}
 MAX_BODY = 64 * 1024
 
 GET_ROUTES = {
@@ -108,8 +108,8 @@ class OrganizerUIHandler(http.server.SimpleHTTPRequestHandler):
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             self._run(route, q)
             return
-        if url.path.startswith("/api/"):
-            self._send_json(404, {"error": "unknown endpoint"})
+        if url.path.startswith("/api/") or ".bak" in url.path.lower():
+            self._send_json(404, {"error": "not found"})
             return
         super().do_GET()
 
@@ -127,7 +127,14 @@ class OrganizerUIHandler(http.server.SimpleHTTPRequestHandler):
         if origin and urlsplit(origin).netloc not in ALLOWED_HOSTS:
             self._send_json(403, {"error": "forbidden origin"})
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0:
+            # read(-1) would block until the client closes the connection.
+            self._send_json(400, {"error": "invalid Content-Length"})
+            return
         if length > MAX_BODY:
             self._send_json(413, {"error": "request too large"})
             return

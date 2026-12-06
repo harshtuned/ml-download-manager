@@ -88,21 +88,22 @@ def undo(row_id):
     if not row:
         return {"status": "error", "error": f"no row {row_id}"}
     if row["status"] not in ("moved", "corrected"):
-        return {"status": "error", "file": row["filename"],
+        return {"status": "error", "id": row_id, "file": row["filename"],
                 "error": f"nothing to undo (status: {row['status']})"}
     moved = Path(row["dest_path"])
     origin = Path(row["src_path"])
     if not moved.exists():
         database.set_status(row["id"], "undo_failed_missing")
-        return {"status": "undo_failed_missing", "file": row["filename"]}
+        return {"status": "undo_failed_missing", "id": row_id, "file": row["filename"]}
 
     target = unique_path(origin.parent, origin.name)
     try:
         shutil.move(str(moved), str(target))
     except OSError as e:
-        return {"status": "error", "file": row["filename"], "error": str(e)}
+        return {"status": "error", "id": row_id, "file": row["filename"], "error": str(e)}
     database.set_undone(row["id"], str(target))
-    return {"status": "undone", "file": row["filename"], "restored_to": str(target)}
+    return {"status": "undone", "id": row_id, "file": row["filename"],
+            "restored_to": str(target)}
 
 def correct(row_id, right_folder):
     """Move a file to the right folder and nudge that folder's centroid."""

@@ -58,17 +58,21 @@ flowchart TD
 
 ## ⚡ Performance Benchmarks & SLA Metrics
 
-Evaluated across a benchmark test suite of **50 diverse documents** (PDFs, code, notes, spreadsheets, statements, and edge cases) against **647 indexed directories**:
+Measured on **50 sample downloads** (named like papers, notes, code, statements and edge cases; written as text files) routed against **419 indexed folders**, on CPU:
 
-| Metric | Target / SLA | Measured Performance | Status |
+| Metric | Target | Measured | Status |
 |---|---|---|---|
-| **End-to-End Routing Latency** | $< 500\text{ ms}$ | **$75.46\text{ ms}$** (Mean) / **$79.05\text{ ms}$** (Median) | **PASS** (6.5x faster than SLA) |
-| **P95 Latency** | $< 500\text{ ms}$ | **$95.84\text{ ms}$** | **PASS** |
-| **Max Worst-Case Latency** | $< 500\text{ ms}$ | **$142.36\text{ ms}$** | **PASS** |
-| **Neural Embedding Time** | $< 100\text{ ms}$ | **$35.90\text{ ms}$** (on standard CPU) | **PASS** |
-| **FAISS Vector Search (647 Dirs)** | $< 50\text{ ms}$ | **$36.57\text{ ms}$** | **PASS** |
-| **Text & PDF Extraction Time** | $< 50\text{ ms}$ | **$2.99\text{ ms}$** | **PASS** |
+| **End-to-End Routing Latency** | $< 500\text{ ms}$ | **$33.34\text{ ms}$** (Mean) / **$33.75\text{ ms}$** (Median) | **PASS** |
+| **P95 Latency** | $< 500\text{ ms}$ | **$51.52\text{ ms}$** | **PASS** |
+| **Max Worst-Case Latency** | $< 500\text{ ms}$ | **$62.91\text{ ms}$** | **PASS** |
+| **Neural Embedding Time** | $< 100\text{ ms}$ | **$24.99\text{ ms}$** | **PASS** |
+| **FAISS Search + Hierarchical Descent (419 folders)** | $< 50\text{ ms}$ | **$0.69\text{ ms}$** | **PASS** |
+| **Text Extraction Time** | $< 50\text{ ms}$ | **$7.65\text{ ms}$** | **PASS** |
 | **External API Dependencies** | $0$ | **$0$** (100% Local CPU Execution) | **PASS** |
+
+Each stage is timed once and the total is their sum. At the 0.50 threshold, 9 of the 50 samples (18%) would be filed automatically; the rest would wait for review.
+
+> **What this does not measure:** routing *accuracy*. The samples have no expected folder, because the right folder depends on each user's own tree. PDF parsing isn't timed either, since the samples are plain text. Accuracy in real use is shown on the dashboard's Insights tab: how often a file stays where it was moved, versus being undone or corrected.
 
 > Run the benchmark suite locally anytime with:
 > ```bash

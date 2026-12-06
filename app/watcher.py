@@ -9,7 +9,7 @@ from watchdog.observers import Observer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import CFG, DOWNLOADS, is_hidden
+from app.config import CFG, DOWNLOADS, in_project, is_hidden, is_within, norm
 
 TEMP_EXT = {e.lower() for e in CFG["temp_extensions"]}
 
@@ -88,43 +88,75 @@ class DownloadHandler(FileSystemEventHandler):
 _roots_queue = queue.Queue()
 _roots_worker_started = False
 
-def _roots_worker():
-    """Background worker that continuously syncs folder additions/moves in indexed roots."""
-    pending_folders = set()
-    last_flush = time.time()
+QUIET_SECONDS = 2.0     # flush once the roots have been quiet this long...
+MAX_BATCH_SECONDS = 15.0  # ...or this long after the first pending event
 
+def _flush(removed, added, files):
+    from app import database, indexer
+    if removed:
+        try:
+            indexer.remove_folders(sorted(removed))
+        except Exception as e:
+            print(f"Error removing folders from index: {e}")
+    for f in sorted(added):
+        try:
+            indexer.add_folder(f)
+        except Exception as e:
+            print(f"Error syncing folder '{f}': {e}")
+    # A just-added folder was embedded with its files already; files the
+    # organizer moved itself were learned from (or are its own guess).
+    added_keys = {norm(f) for f in added}
+    files = {f for f in files if norm(Path(f).parent) not in added_keys}
+    try:
+        files -= database.recently_placed(files)
+    except Exception as e:
+        print(f"Could not check the move log: {e}")
+    if files:
+        try:
+            indexer.sync_files(sorted(files))
+        except Exception as e:
+            print(f"Error learning from new files: {e}")
+
+def _roots_worker():
+    """Batches folder additions/removals and new files in the indexed roots,
+    and applies them once the burst of events is over."""
+    removed, added, files = set(), set(), set()
+    first = last = None
     while True:
         try:
-            item = _roots_queue.get(timeout=1.0)
-            action, path_str = item
-            from app import indexer
+            action, path_str = _roots_queue.get(timeout=0.5)
+            now = time.time()
+            first = first or now
+            last = now
             if action == "add_folder":
-                indexer.add_folder(path_str)
+                added.add(path_str)
+                removed.discard(path_str)
             elif action == "remove_folder":
-                indexer.remove_folder(path_str)
+                removed.add(path_str)
+                added.discard(path_str)
+                files = {f for f in files if not is_within(f, path_str)}
             elif action == "file_added":
-                p = Path(path_str)
-                pending_folders.add(str(p.parent))
+                files.add(path_str)
+            continue
         except queue.Empty:
             pass
-        except Exception as e:
-            print(f"Roots watcher update error: {e}")
 
-        # Flush batched file additions to avoid re-embedding on every single file
-        if pending_folders and (time.time() - last_flush >= 2.0 or _roots_queue.empty()):
-            from app import indexer
-            for f in list(pending_folders):
-                try:
-                    indexer.add_folder(f)
-                except Exception as e:
-                    print(f"Error syncing folder '{f}': {e}")
-            pending_folders.clear()
-            last_flush = time.time()
+        now = time.time()
+        if first and (now - last >= QUIET_SECONDS or now - first >= MAX_BATCH_SECONDS):
+            batch = (removed, added, files)
+            removed, added, files = set(), set(), set()
+            first = last = None
+            try:
+                _flush(*batch)
+            except Exception as e:
+                print(f"Roots watcher update error: {e}")
 
 class RootsHandler(FileSystemEventHandler):
     """Watches destination root folders to detect new folders and file movements in real time."""
     def _is_relevant(self, path):
         p = Path(path)
+        if in_project(p):           # our own index/db/log writes
+            return False
         inbox = {norm(DOWNLOADS), norm(CFG.get("downloads_dir", ""))}
         try:
             resolved = p.resolve()
@@ -133,24 +165,22 @@ class RootsHandler(FileSystemEventHandler):
         except Exception:
             return False
 
-        ignore = {d.lower() for d in CFG.get("ignore_dirs", [])}
-        if any(part.lower() in ignore or part.startswith((".", "~$")) for part in p.parts):
-            return False
-        return True
+        from app.indexer import is_ignored
+        return not is_ignored(p, prefixes=(".", "~$"))
 
     def on_created(self, event):
         if not self._is_relevant(event.src_path):
             return
         if event.is_directory:
             _roots_queue.put(("add_folder", str(event.src_path)))
-        else:
-            if Path(event.src_path).suffix.lower() not in TEMP_EXT:
-                _roots_queue.put(("file_added", str(event.src_path)))
+        elif Path(event.src_path).suffix.lower() not in TEMP_EXT:
+            _roots_queue.put(("file_added", str(event.src_path)))
 
     def on_deleted(self, event):
-        if not self._is_relevant(event.src_path):
-            return
-        if event.is_directory:
+        # On Windows watchdog reports a deleted folder as a deleted *file*
+        # (the path is gone, so it can't tell), so every deletion is passed
+        # on; remove_folders() ignores paths that aren't indexed folders.
+        if self._is_relevant(event.src_path):
             _roots_queue.put(("remove_folder", str(event.src_path)))
 
     def on_moved(self, event):
@@ -159,9 +189,8 @@ class RootsHandler(FileSystemEventHandler):
                 _roots_queue.put(("remove_folder", str(event.src_path)))
             if self._is_relevant(event.dest_path):
                 _roots_queue.put(("add_folder", str(event.dest_path)))
-        else:
-            if self._is_relevant(event.dest_path) and Path(event.dest_path).suffix.lower() not in TEMP_EXT:
-                _roots_queue.put(("file_added", str(event.dest_path)))
+        elif self._is_relevant(event.dest_path) and Path(event.dest_path).suffix.lower() not in TEMP_EXT:
+            _roots_queue.put(("file_added", str(event.dest_path)))
 
 def start(watch_roots=True):
     if not DOWNLOADS.is_dir():

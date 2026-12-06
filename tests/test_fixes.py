@@ -29,7 +29,7 @@ for d in ["Courses/FLAT/PYQs", "Courses/Machine Learning", "Photos/Trips",
 (tree / "Courses/desktop.ini").write_text("[.ShellClassInfo]")
 os.system(f'attrib +h +s "{tree / "Courses/desktop.ini"}"')
 
-cfg = json.loads((PROJECT / "config.json").read_text(encoding="utf-8"))
+cfg = json.loads((PROJECT / "config.example.json").read_text(encoding="utf-8"))
 cfg.update(roots=[str(tree), str(tree / "Courses")],   # overlapping roots on purpose
            downloads_dir=str(inbox).replace("\\", "/"),
            confidence_threshold=0.0, dry_run=False, notifications=False)
@@ -94,6 +94,7 @@ f1.write_text("a different, newer download with the same name")
 u = mover.undo_last()
 restored = Path(u["restored_to"])
 check("undo restored under a new name", u["status"] == "undone" and restored != f1, u)
+check("undo result carries its row id (for notification buttons)", u.get("id"), u)
 r_id = database.recent(1)[0]["id"]
 row = database.get(r_id)
 check("db src_path points at restored file", Path(row["src_path"]) == restored, row["src_path"])
@@ -147,6 +148,11 @@ notifier.notify({"status": "moved", "id": 3, "file": "x.pdf",
 check("moved notification names the destination folder",
       shown and shown[0][0][1:] == ("→ PYQs", r"A:\GATE27\FLAT\PYQs")
       and [b for b, _ in shown[0][1]["actions"]] == ["Open folder", "Open", "Undo", "Wrong folder"], shown)
+shown.clear()
+notifier.notify({"status": "undone", "id": 9, "file": "x.pdf", "restored_to": r"A:\Inbox\x.pdf"})
+links = [t for _, t in shown[0][1]["actions"]] + [shown[0][1]["launch"]]
+check("undone notification links all parse",
+      all(actions.parse(t) == ("open_folder", 9) for t in links), links)
 check("button link open_folder parses", actions.parse("mldo:open_folder?id=7") == ("open_folder", 7))
 check("button link parses", actions.parse("mldo:undo?id=7") == ("undo", 7))
 check("button link with trailing slash parses", actions.parse("mldo:undo?id=7/") == ("undo", 7))
